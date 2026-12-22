@@ -1,0 +1,147 @@
+{
+  "_comment": "Copy this file to config/models.json and keep only the profiles you want to run. Never hardcode API keys; set api_key_env to the env var name (or null for keyless local servers like Ollama). Leave temperature null for reasoning models so it is omitted from the request payload. Keep stream: true on openai-compat profiles so long reasoning runs do not hit HTTP idle timeouts. Update model IDs anytime as providers release newer snapshots.",
+  "models": {
+    "deepseek-chat": {
+      "provider": "openai-compat",
+      "base_url": "https://api.deepseek.com/v1",
+      "api_key_env": "DEEPSEEK_API_KEY",
+      "model": "deepseek-chat",
+      "max_tokens": 8192,
+      "temperature": null,
+      "stream": true,
+      "extra_headers": {},
+      "extra_body": {}
+    },
+    "deepseek-reasoner": {
+      "provider": "openai-compat",
+      "base_url": "https://api.deepseek.com/v1",
+      "api_key_env": "DEEPSEEK_API_KEY",
+      "model": "deepseek-reasoner",
+      "max_tokens": 32768,
+      "temperature": null,
+      "stream": true,
+      "extra_headers": {},
+      "extra_body": {}
+    },
+    "kimi-k2.5": {
+      "provider": "openai-compat",
+      "base_url": "https://api.moonshot.ai/v1",
+      "api_key_env": "MOONSHOT_API_KEY",
+      "model": "kimi-k2.5",
+      "max_tokens": 16384,
+      "temperature": null,
+      "stream": true,
+      "extra_headers": {},
+      "extra_body": {}
+    },
+    "kimi-k2-thinking": {
+      "provider": "openai-compat",
+      "base_url": "https://api.moonshot.ai/v1",
+      "api_key_env": "MOONSHOT_API_KEY",
+      "model": "kimi-k2-thinking",
+      "max_tokens": 32768,
+      "temperature": null,
+      "stream": true,
+      "extra_headers": {},
+      "extra_body": {}
+    },
+    "qwen3-coder-plus": {
+      "provider": "openai-compat",
+      "base_url": "https://dashscope-intl.aliyuncs.com/compatible-mode/v1",
+      "api_key_env": "DASHSCOPE_API_KEY",
+      "model": "qwen3-coder-plus",
+      "max_tokens": 16384,
+      "temperature": null,
+      "stream": true,
+      "extra_headers": {},
+      "extra_body": {}
+    },
+    "qwen3-max": {
+      "provider": "openai-compat",
+      "base_url": "https://dashscope-intl.aliyuncs.com/compatible-mode/v1",
+      "api_key_env": "DASHSCOPE_API_KEY",
+      "model": "qwen3-max",
+      "max_tokens": 16384,
+      "temperature": null,
+      "stream": true,
+      "extra_headers": {},
+      "extra_body": {}
+    },
+    "openrouter-deepseek": {
+      "provider": "openai-compat",
+      "base_url": "https://openrouter.ai/api/v1",
+      "api_key_env": "OPENROUTER_API_KEY",
+      "model": "deepseek/deepseek-r1",
+      "max_tokens": 16384,
+      "temperature": null,
+      "stream": true,
+      "extra_headers": {
+        "HTTP-Referer": "https://localhost/ui-model-bench",
+        "X-Title": "ui-model-bench"
+      },
+      "extra_body": {}
+    },
+    "openrouter-kimi": {
+      "provider": "openai-compat",
+      "base_url": "https://openrouter.ai/api/v1",
+      "api_key_env": "OPENROUTER_API_KEY",
+      "model": "moonshotai/kimi-k2",
+      "max_tokens": 16384,
+      "temperature": null,
+      "stream": true,
+      "extra_headers": {
+        "HTTP-Referer": "https://localhost/ui-model-bench",
+        "X-Title": "ui-model-bench"
+      },
+      "extra_body": {}
+    },
+    "openrouter-qwen": {
+      "provider": "openai-compat",
+      "base_url": "https://openrouter.ai/api/v1",
+      "api_key_env": "OPENROUTER_API_KEY",
+      "model": "qwen/qwen3-coder",
+      "max_tokens": 16384,
+      "temperature": null,
+      "stream": true,
+      "extra_headers": {
+        "HTTP-Referer": "https://localhost/ui-model-bench",
+        "X-Title": "ui-model-bench"
+      },
+      "extra_body": {}
+    },
+    "local-ollama": {
+      "provider": "openai-compat",
+      "base_url": "http://localhost:11434/v1",
+      "api_key_env": null,
+      "model": "qwen3:32b",
+      "max_tokens": 16384,
+      "temperature": null,
+      "stream": true,
+      "extra_headers": {},
+      "extra_body": {}
+    },
+    "anthropic-example": {
+      "provider": "anthropic",
+      "base_url": "https://api.anthropic.com/v1",
+      "api_key_env": "ANTHROPIC_API_KEY",
+      "model": "claude-sonnet-4-20250514",
+      "max_tokens": 16384,
+      "temperature": null,
+      "stream": false,
+      "anthropic_version": "2023-06-01",
+      "extra_headers": {},
+      "extra_body": {}
+    },
+    "gemini-example": {
+      "provider": "gemini",
+      "base_url": "https://generativelanguage.googleapis.com/v1beta",
+      "api_key_env": "GEMINI_API_KEY",
+      "model": "gemini-2.5-pro",
+      "max_tokens": 16384,
+      "temperature": null,
+      "stream": false,
+      "extra_headers": {},
+      "extra_body": {}
+    }
+  }
+}

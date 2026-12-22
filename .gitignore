@@ -1,0 +1,10 @@
+config/models.json
+.env
+node_modules/
+runs/
+results/
+flutter_runner/
+__pycache__/
+*.pyc
+.DS_Store
+scores.json
