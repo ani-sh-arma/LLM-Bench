@@ -1,0 +1,2438 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>UI Bench — Blind Review Studio</title>
+  <style>
+    :root {
+      --bg-canvas: #0f1115;
+      --bg-surface: #161922;
+      --bg-elevated: #1c202b;
+      --bg-hover: #232836;
+      --bg-inset: #0b0d11;
+      --border: #272c3a;
+      --border-strong: #363d50;
+      --text-primary: #eef1f6;
+      --text-secondary: #a2aab9;
+      --text-muted: #6f7787;
+      --accent: #6366f1;
+      --accent-hover: #7578f7;
+      --accent-soft: rgba(99, 102, 241, 0.16);
+      --pass: #22c55e;
+      --pass-soft: rgba(34, 197, 94, 0.14);
+      --warn: #f59e0b;
+      --warn-soft: rgba(245, 158, 11, 0.15);
+      --fail: #ef4444;
+      --fail-soft: rgba(239, 68, 68, 0.15);
+      --web-pill: #38bdf8;
+      --flutter-pill: #60a5fa;
+      --radius-sm: 6px;
+      --radius-md: 10px;
+      --radius-lg: 12px;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Inter", "Helvetica Neue", Arial, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      --shadow-card: 0 2px 10px rgba(0, 0, 0, 0.25);
+      --shadow-modal: 0 20px 60px rgba(0, 0, 0, 0.65);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      background: var(--bg-canvas);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 14px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button, input, select, textarea {
+      font-family: inherit;
+      font-size: inherit;
+      color: inherit;
+    }
+
+    button {
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: var(--bg-elevated);
+      color: var(--text-primary);
+      border-radius: var(--radius-sm);
+      padding: 6px 11px;
+      font-size: 12.5px;
+      font-weight: 500;
+      transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.05s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+    }
+
+    button:hover:not(:disabled) {
+      background: var(--bg-hover);
+      border-color: var(--border-strong);
+    }
+
+    button:active:not(:disabled) {
+      transform: translateY(1px);
+    }
+
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    button.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+
+    button.primary:hover:not(:disabled) {
+      background: var(--accent-hover);
+      border-color: var(--accent-hover);
+    }
+
+    button.danger {
+      color: #fca5a5;
+      border-color: rgba(239, 68, 68, 0.35);
+      background: rgba(239, 68, 68, 0.08);
+    }
+
+    button.danger:hover:not(:disabled) {
+      background: rgba(239, 68, 68, 0.18);
+      border-color: rgba(239, 68, 68, 0.6);
+    }
+
+    button.amber {
+      color: #fcd34d;
+      border-color: rgba(245, 158, 11, 0.4);
+      background: rgba(245, 158, 11, 0.1);
+    }
+
+    button.amber:hover:not(:disabled) {
+      background: rgba(245, 158, 11, 0.2);
+      border-color: rgba(245, 158, 11, 0.7);
+    }
+
+    a {
+      color: #93c5fd;
+      text-decoration: none;
+    }
+
+    a:hover {
+      text-decoration: underline;
+    }
+
+    .app-shell {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    /* Top Header */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 18px;
+      background: var(--bg-surface);
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-mark {
+      width: 28px;
+      height: 28px;
+      border-radius: 7px;
+      background: linear-gradient(135deg, #6366f1, #38bdf8);
+      display: grid;
+      place-items: center;
+      font-weight: 700;
+      font-size: 13px;
+      color: #fff;
+      letter-spacing: -0.02em;
+    }
+
+    .brand-title {
+      font-weight: 650;
+      font-size: 15px;
+      letter-spacing: -0.01em;
+    }
+
+    .brand-sub {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-left: 4px;
+    }
+
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .save-indicator {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      margin-right: 4px;
+      font-family: var(--font-mono);
+    }
+
+    /* Unblinded Banner */
+    .unblind-banner {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 8px 18px;
+      background: linear-gradient(90deg, rgba(245, 158, 11, 0.2), rgba(245, 158, 11, 0.08));
+      border-bottom: 1px solid rgba(245, 158, 11, 0.45);
+      color: #fde68a;
+      font-size: 12.5px;
+      flex-shrink: 0;
+    }
+
+    .unblind-banner.visible {
+      display: flex;
+    }
+
+    .unblind-banner-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .unblind-tag {
+      background: var(--warn);
+      color: #111827;
+      font-weight: 750;
+      font-size: 11px;
+      padding: 2px 7px;
+      border-radius: 4px;
+      letter-spacing: 0.05em;
+    }
+
+    /* Main Layout */
+    .workspace {
+      display: flex;
+      flex: 1;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    /* Sidebar */
+    .sidebar {
+      width: 300px;
+      min-width: 260px;
+      background: var(--bg-surface);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      flex-shrink: 0;
+    }
+
+    .sidebar-progress {
+      padding: 14px 14px 12px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .progress-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      font-size: 12px;
+      color: var(--text-secondary);
+      margin-bottom: 7px;
+    }
+
+    .progress-row strong {
+      color: var(--text-primary);
+      font-size: 13px;
+    }
+
+    .progress-track {
+      height: 6px;
+      background: var(--bg-inset);
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--accent), var(--pass));
+      transition: width 0.25s ease;
+    }
+
+    .progress-sub {
+      margin-top: 7px;
+      font-size: 11.5px;
+      color: var(--text-muted);
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .sidebar-filters {
+      display: flex;
+      gap: 6px;
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .filter-tab {
+      flex: 1;
+      justify-content: center;
+      padding: 5px 8px;
+      font-size: 12px;
+      background: transparent;
+      border-color: transparent;
+      color: var(--text-secondary);
+    }
+
+    .filter-tab.active {
+      background: var(--bg-elevated);
+      border-color: var(--border-strong);
+      color: var(--text-primary);
+    }
+
+    .prompt-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .prompt-item {
+      width: 100%;
+      text-align: left;
+      padding: 9px 10px;
+      border-radius: var(--radius-sm);
+      border: 1px solid transparent;
+      background: transparent;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      white-space: normal;
+      align-items: stretch;
+    }
+
+    .prompt-item:hover {
+      background: var(--bg-elevated);
+      border-color: var(--border);
+    }
+
+    .prompt-item.active {
+      background: var(--accent-soft);
+      border-color: rgba(99, 102, 241, 0.5);
+    }
+
+    .prompt-item-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+    }
+
+    .prompt-item-title {
+      font-weight: 600;
+      font-size: 13px;
+      color: var(--text-primary);
+      line-height: 1.3;
+    }
+
+    .prompt-item-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .prompt-badges {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-wrap: wrap;
+    }
+
+    .mini-badge {
+      font-size: 10.5px;
+      font-weight: 600;
+      padding: 1px 6px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--bg-inset);
+      color: var(--text-secondary);
+      font-family: var(--font-mono);
+    }
+
+    .mini-badge.winner {
+      background: var(--pass-soft);
+      border-color: rgba(34, 197, 94, 0.45);
+      color: #86efac;
+    }
+
+    .cat-dot {
+      display: inline-block;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      margin-right: 4px;
+    }
+
+    .cat-dot.web { background: var(--web-pill); }
+    .cat-dot.flutter { background: var(--flutter-pill); }
+
+    /* Main Content */
+    .main-pane {
+      flex: 1;
+      min-width: 0;
+      overflow-y: auto;
+      padding: 18px 22px 48px;
+    }
+
+    /* Empty / Error State */
+    .empty-state {
+      max-width: 680px;
+      margin: 48px auto;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 28px;
+      box-shadow: var(--shadow-card);
+    }
+
+    .empty-state h2 {
+      margin: 0 0 8px;
+      font-size: 18px;
+    }
+
+    .empty-state p {
+      color: var(--text-secondary);
+      margin: 0 0 14px;
+    }
+
+    .empty-state pre {
+      background: var(--bg-inset);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 12px 14px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      overflow-x: auto;
+      color: #cbd5e1;
+      margin: 0 0 18px;
+    }
+
+    /* Prompt Header */
+    .prompt-header {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 16px 18px;
+      margin-bottom: 16px;
+    }
+
+    .prompt-header-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .prompt-title-group h1 {
+      margin: 0 0 6px;
+      font-size: 20px;
+      font-weight: 680;
+      letter-spacing: -0.015em;
+    }
+
+    .pill-row {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex-wrap: wrap;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11.5px;
+      font-weight: 550;
+      padding: 2px 9px;
+      border-radius: 999px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+    }
+
+    .pill.mono {
+      font-family: var(--font-mono);
+    }
+
+    .pill.cat-web {
+      color: #7dd3fc;
+      border-color: rgba(56, 189, 248, 0.35);
+      background: rgba(56, 189, 248, 0.1);
+    }
+
+    .pill.cat-flutter {
+      color: #93c5fd;
+      border-color: rgba(96, 165, 250, 0.35);
+      background: rgba(96, 165, 250, 0.1);
+    }
+
+    .header-controls {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .segmented {
+      display: inline-flex;
+      background: var(--bg-inset);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 2px;
+      gap: 2px;
+    }
+
+    .segmented button {
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      padding: 5px 10px;
+      font-size: 12px;
+    }
+
+    .segmented button.active {
+      background: var(--bg-elevated);
+      color: var(--text-primary);
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+    }
+
+    .prompt-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-top: 14px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+
+    .viewport-tabs {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .viewport-tab {
+      padding: 5px 11px;
+      font-size: 12px;
+      font-family: var(--font-mono);
+      background: var(--bg-inset);
+      border-color: var(--border);
+      color: var(--text-secondary);
+    }
+
+    .viewport-tab.active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: #c7d2fe;
+    }
+
+    .prompt-brief-box {
+      margin-top: 12px;
+      padding: 12px 14px;
+      background: var(--bg-inset);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      white-space: pre-wrap;
+      font-size: 13px;
+      color: var(--text-secondary);
+      max-height: 280px;
+      overflow-y: auto;
+      display: none;
+    }
+
+    .prompt-brief-box.open {
+      display: block;
+    }
+
+    /* Candidate Grid */
+    .candidates-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
+      gap: 16px;
+      align-items: start;
+    }
+
+    .candidate-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      box-shadow: var(--shadow-card);
+      transition: border-color 0.15s ease;
+    }
+
+    .candidate-card.is-winner {
+      border-color: var(--pass);
+      box-shadow: 0 0 0 1px rgba(34, 197, 94, 0.35), var(--shadow-card);
+    }
+
+    .card-head {
+      padding: 12px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      border-bottom: 1px solid var(--border);
+      background: var(--bg-elevated);
+      flex-wrap: wrap;
+    }
+
+    .card-title-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .candidate-name {
+      font-weight: 700;
+      font-size: 14px;
+      letter-spacing: -0.01em;
+    }
+
+    .model-reveal-badge {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 650;
+      padding: 2px 7px;
+      border-radius: 4px;
+      background: var(--warn-soft);
+      border: 1px solid rgba(245, 158, 11, 0.45);
+      color: #fcd34d;
+    }
+
+    .status-pill {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 650;
+      padding: 2px 7px;
+      border-radius: 999px;
+      text-transform: uppercase;
+    }
+
+    .status-pass { background: var(--pass-soft); color: #86efac; border: 1px solid rgba(34, 197, 94, 0.35); }
+    .status-warn { background: var(--warn-soft); color: #fcd34d; border: 1px solid rgba(245, 158, 11, 0.4); }
+    .status-fail { background: var(--fail-soft); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.4); }
+
+    .latency-tag {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--text-muted);
+    }
+
+    .winner-btn {
+      padding: 4px 10px;
+      font-size: 12px;
+    }
+
+    .winner-btn.active {
+      background: var(--pass-soft);
+      border-color: var(--pass);
+      color: #86efac;
+    }
+
+    /* Screenshot Stage */
+    .screenshot-stage {
+      background: #12141a;
+      border-bottom: 1px solid var(--border);
+      position: relative;
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      min-height: 240px;
+      max-height: 460px;
+      overflow: hidden;
+      cursor: zoom-in;
+    }
+
+    .screenshot-stage.no-image {
+      cursor: default;
+      align-items: center;
+    }
+
+    .screenshot-stage img {
+      display: block;
+      width: 100%;
+      height: auto;
+      max-height: 460px;
+      object-fit: contain;
+      object-position: top center;
+      background: #0b0d11;
+    }
+
+    .screenshot-zoom-hint {
+      position: absolute;
+      bottom: 8px;
+      right: 8px;
+      background: rgba(15, 17, 21, 0.8);
+      border: 1px solid var(--border-strong);
+      color: var(--text-secondary);
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      opacity: 0;
+      transition: opacity 0.15s ease;
+      pointer-events: none;
+    }
+
+    .screenshot-stage:hover .screenshot-zoom-hint {
+      opacity: 1;
+    }
+
+    .missing-placeholder {
+      padding: 36px 20px;
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 13px;
+    }
+
+    .missing-placeholder strong {
+      display: block;
+      color: #fca5a5;
+      margin-bottom: 4px;
+      font-size: 13.5px;
+    }
+
+    /* Card Meta & Checks */
+    .card-body {
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .checks-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--text-secondary);
+      flex-wrap: wrap;
+    }
+
+    .checks-summary {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--text-secondary);
+    }
+
+    .card-links {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 12px;
+    }
+
+    .issues-box {
+      background: var(--bg-inset);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 8px 10px;
+      font-size: 12px;
+      color: var(--text-secondary);
+      display: none;
+    }
+
+    .issues-box.open {
+      display: block;
+    }
+
+    .issues-box ul {
+      margin: 0;
+      padding-left: 18px;
+    }
+
+    .issues-box li {
+      margin-bottom: 3px;
+    }
+
+    /* 4-Axis Scoring Widget */
+    .rubric-box {
+      background: var(--bg-inset);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .rubric-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .rubric-label {
+      font-size: 12px;
+      color: var(--text-secondary);
+      font-weight: 500;
+    }
+
+    .score-dots {
+      display: flex;
+      gap: 4px;
+    }
+
+    .score-btn {
+      width: 26px;
+      height: 24px;
+      padding: 0;
+      justify-content: center;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      background: var(--bg-surface);
+      border-color: var(--border);
+      color: var(--text-muted);
+    }
+
+    .score-btn:hover {
+      color: var(--text-primary);
+      border-color: var(--border-strong);
+    }
+
+    .score-btn.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+      font-weight: 700;
+    }
+
+    .notes-area {
+      width: 100%;
+      min-height: 68px;
+      resize: vertical;
+      background: var(--bg-inset);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 8px 10px;
+      font-size: 12.5px;
+      color: var(--text-primary);
+      display: none;
+    }
+
+    .notes-area.open {
+      display: block;
+    }
+
+    .notes-area:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+
+    /* Pairwise Mode */
+    .pairwise-controls {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 14px 16px;
+      margin-bottom: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .pairwise-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .pair-pickers {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .pair-pickers select {
+      background: var(--bg-inset);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 6px 10px;
+      font-size: 12.5px;
+      color: var(--text-primary);
+    }
+
+    .pairwise-vote-bar {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .vote-btn {
+      padding: 8px 16px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .vote-btn kbd {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: var(--bg-inset);
+      border: 1px solid var(--border-strong);
+      color: var(--text-secondary);
+    }
+
+    .pairwise-tally-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: 12px;
+      color: var(--text-secondary);
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+    }
+
+    .tally-chip {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: var(--bg-inset);
+      border: 1px solid var(--border);
+      color: var(--text-primary);
+    }
+
+    .vote-history {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-top: 4px;
+    }
+
+    .vote-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+    }
+
+    .vote-chip button {
+      border: none;
+      background: transparent;
+      padding: 0 2px;
+      color: var(--text-muted);
+      font-size: 12px;
+    }
+
+    .vote-chip button:hover {
+      color: #fca5a5;
+      background: transparent;
+    }
+
+    .pairwise-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+      align-items: start;
+    }
+
+    .pairwise-grid .screenshot-stage {
+      max-height: 680px;
+    }
+
+    .pairwise-grid .screenshot-stage img {
+      max-height: 680px;
+    }
+
+    @media (max-width: 980px) {
+      .workspace {
+        flex-direction: column;
+      }
+      .sidebar {
+        width: 100%;
+        max-height: 240px;
+        border-right: none;
+        border-bottom: 1px solid var(--border);
+      }
+      .pairwise-grid {
+        grid-template-columns: 1fr;
+      }
+      .candidates-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* Lightbox */
+    .lightbox {
+      position: fixed;
+      inset: 0;
+      background: rgba(8, 10, 14, 0.94);
+      z-index: 1000;
+      display: none;
+      flex-direction: column;
+    }
+
+    .lightbox.open {
+      display: flex;
+    }
+
+    .lightbox-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 18px;
+      background: var(--bg-surface);
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+      flex-wrap: wrap;
+    }
+
+    .lightbox-title {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 600;
+    }
+
+    .lightbox-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .lightbox-body {
+      flex: 1;
+      overflow: auto;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .lightbox-body.actual-size {
+      align-items: flex-start;
+      justify-content: flex-start;
+    }
+
+    .lightbox-body img {
+      max-width: 100%;
+      max-height: 100%;
+      object-fit: contain;
+      box-shadow: var(--shadow-modal);
+      border: 1px solid var(--border);
+      background: #0b0d11;
+    }
+
+    .lightbox-body.actual-size img {
+      max-width: none;
+      max-height: none;
+      margin: 0 auto;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-strong);
+      color: var(--text-primary);
+      padding: 10px 14px;
+      border-radius: var(--radius-sm);
+      box-shadow: var(--shadow-modal);
+      font-size: 12.5px;
+      z-index: 1200;
+      opacity: 0;
+      transform: translateY(8px);
+      pointer-events: none;
+      transition: opacity 0.18s ease, transform 0.18s ease;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark">UI</div>
+        <div>
+          <span class="brand-title">UI Bench Review</span>
+          <span class="brand-sub" id="datasetMeta">Blind Evaluation Studio</span>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <span class="save-indicator" id="saveIndicator">LocalStorage ready</span>
+        <button type="button" id="btnLoadReviewData" title="Manually load review-data.json">Load Data</button>
+        <button type="button" id="btnImportScores">Import scores.json</button>
+        <button type="button" class="primary" id="btnExportScores">Export scores.json</button>
+        <button type="button" class="amber" id="btnUnblind">Unblind (Load blind-map.json)</button>
+        <button type="button" class="danger" id="btnResetScores">Reset Scores</button>
+      </div>
+    </header>
+
+    <div class="unblind-banner" id="unblindBanner">
+      <div class="unblind-banner-left">
+        <span class="unblind-tag">UNBLINDED</span>
+        <span id="unblindBannerText">Model identities loaded from blind-map.json.</span>
+      </div>
+      <div style="display:flex; gap:8px; align-items:center;">
+        <button type="button" id="btnToggleReveal">Re-hide Models</button>
+        <button type="button" id="btnClearBlindMap">Unload Map</button>
+      </div>
+    </div>
+
+    <div class="workspace">
+      <aside class="sidebar">
+        <div class="sidebar-progress">
+          <div class="progress-row">
+            <span>Review Progress</span>
+            <strong id="progressSummary">0 / 0 winners</strong>
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill" id="progressFill"></div>
+          </div>
+          <div class="progress-sub">
+            <span id="progressScored">0 candidates scored</span>
+            <span id="progressVotes">0 pairwise votes</span>
+          </div>
+        </div>
+
+        <div class="sidebar-filters" id="categoryFilters">
+          <button type="button" class="filter-tab active" data-filter="all">All</button>
+          <button type="button" class="filter-tab" data-filter="web">Web</button>
+          <button type="button" class="filter-tab" data-filter="flutter">Flutter</button>
+        </div>
+
+        <div class="prompt-list" id="promptList"></div>
+      </aside>
+
+      <main class="main-pane" id="mainPane"></main>
+    </div>
+  </div>
+
+  <!-- Lightbox Modal -->
+  <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Screenshot Lightbox">
+    <div class="lightbox-bar">
+      <div class="lightbox-title">
+        <span id="lightboxTitle">Candidate</span>
+        <span class="pill mono" id="lightboxViewport">desktop</span>
+        <span class="latency-tag" id="lightboxDimensions"></span>
+      </div>
+      <div class="lightbox-actions">
+        <button type="button" id="btnLbPrev" title="Previous Candidate (Left Arrow)">&larr; Prev</button>
+        <button type="button" id="btnLbNext" title="Next Candidate (Right Arrow)">Next &rarr;</button>
+        <button type="button" id="btnLbZoom" title="Toggle Fit / 100% (Z)">Zoom: Fit</button>
+        <button type="button" id="btnLbClose" title="Close (Esc)">Close (Esc)</button>
+      </div>
+    </div>
+    <div class="lightbox-body" id="lightboxBody">
+      <img id="lightboxImg" src="" alt="" />
+    </div>
+  </div>
+
+  <!-- Hidden File Inputs -->
+  <input type="file" id="fileReviewData" class="sr-only" accept=".json,application/json" />
+  <input type="file" id="fileImportScores" class="sr-only" accept=".json,application/json" />
+  <input type="file" id="fileBlindMap" class="sr-only" accept=".json,application/json" />
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const STORAGE_KEY = 'ui_bench_review_scores_v1';
+      const RUBRIC_AXES = [
+        { key: 'adherence', label: 'Adherence' },
+        { key: 'visual', label: 'Visual' },
+        { key: 'responsive', label: 'Responsive' },
+        { key: 'overall', label: 'Overall' }
+      ];
+
+      const state = {
+        dataset: null,
+        loadError: null,
+        categoryFilter: 'all',
+        selectedPromptId: null,
+        viewMode: 'grid', // 'grid' | 'pairwise'
+        activeViewportByPrompt: {},
+        promptBriefOpen: {},
+        expandedIssues: {},
+        expandedNotes: {},
+        pairSelection: {}, // { [promptId]: { left: blindId, right: blindId } }
+        autoAdvancePairwise: true,
+        scoresStore: loadScoresFromStorage(),
+        blindMap: null,
+        revealModels: false,
+        lightbox: {
+          open: false,
+          candidateIdx: 0,
+          actualSize: false
+        }
+      };
+
+      // DOM refs
+      const dom = {
+        datasetMeta: document.getElementById('datasetMeta'),
+        saveIndicator: document.getElementById('saveIndicator'),
+        unblindBanner: document.getElementById('unblindBanner'),
+        unblindBannerText: document.getElementById('unblindBannerText'),
+        btnToggleReveal: document.getElementById('btnToggleReveal'),
+        btnClearBlindMap: document.getElementById('btnClearBlindMap'),
+        progressSummary: document.getElementById('progressSummary'),
+        progressFill: document.getElementById('progressFill'),
+        progressScored: document.getElementById('progressScored'),
+        progressVotes: document.getElementById('progressVotes'),
+        categoryFilters: document.getElementById('categoryFilters'),
+        promptList: document.getElementById('promptList'),
+        mainPane: document.getElementById('mainPane'),
+        lightbox: document.getElementById('lightbox'),
+        lightboxTitle: document.getElementById('lightboxTitle'),
+        lightboxViewport: document.getElementById('lightboxViewport'),
+        lightboxDimensions: document.getElementById('lightboxDimensions'),
+        lightboxBody: document.getElementById('lightboxBody'),
+        lightboxImg: document.getElementById('lightboxImg'),
+        btnLbPrev: document.getElementById('btnLbPrev'),
+        btnLbNext: document.getElementById('btnLbNext'),
+        btnLbZoom: document.getElementById('btnLbZoom'),
+        btnLbClose: document.getElementById('btnLbClose'),
+        fileReviewData: document.getElementById('fileReviewData'),
+        fileImportScores: document.getElementById('fileImportScores'),
+        fileBlindMap: document.getElementById('fileBlindMap'),
+        toast: document.getElementById('toast')
+      };
+
+      let toastTimer = null;
+      function showToast(msg) {
+        dom.toast.textContent = msg;
+        dom.toast.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => dom.toast.classList.remove('show'), 2600);
+      }
+
+      function escapeHtml(value) {
+        if (value === null || value === undefined) return '';
+        return String(value)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function safeHref(raw) {
+        if (!raw || typeof raw !== 'string') return '';
+        const trimmed = raw.trim();
+        if (/^(javascript|data|vbscript):/i.test(trimmed)) return '';
+        return trimmed;
+      }
+
+      function formatLatency(ms) {
+        if (typeof ms !== 'number' || !Number.isFinite(ms)) return '—';
+        if (ms < 1000) return `${Math.round(ms)}ms`;
+        return `${(ms / 1000).toFixed(1)}s`;
+      }
+
+      function createEmptyScoresStore() {
+        return {
+          version: 1,
+          prompts: {}
+        };
+      }
+
+      function loadScoresFromStorage() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return createEmptyScoresStore();
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === 'object' && parsed.prompts && typeof parsed.prompts === 'object') {
+            return { version: 1, prompts: parsed.prompts };
+          }
+        } catch (err) {
+          console.warn('Failed to parse stored scores:', err);
+        }
+        return createEmptyScoresStore();
+      }
+
+      function saveScoresToStorage() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state.scoresStore));
+          const now = new Date();
+          const hh = String(now.getHours()).padStart(2, '0');
+          const mm = String(now.getMinutes()).padStart(2, '0');
+          const ss = String(now.getSeconds()).padStart(2, '0');
+          dom.saveIndicator.textContent = `Saved ${hh}:${mm}:${ss}`;
+        } catch (err) {
+          dom.saveIndicator.textContent = 'Storage save failed';
+        }
+      }
+
+      function getPromptState(promptId) {
+        if (!state.scoresStore.prompts[promptId]) {
+          state.scoresStore.prompts[promptId] = {
+            winner: null,
+            pairwise_votes: [],
+            scores: {}
+          };
+        }
+        const p = state.scoresStore.prompts[promptId];
+        if (!Array.isArray(p.pairwise_votes)) p.pairwise_votes = [];
+        if (!p.scores || typeof p.scores !== 'object') p.scores = {};
+        if (p.winner === undefined) p.winner = null;
+        return p;
+      }
+
+      function getCandidateScoreEntry(promptId, blindId) {
+        const p = getPromptState(promptId);
+        if (!p.scores[blindId] || typeof p.scores[blindId] !== 'object') {
+          p.scores[blindId] = {};
+        }
+        return p.scores[blindId];
+      }
+
+      function isCandidateScored(entry) {
+        if (!entry) return false;
+        return RUBRIC_AXES.some((ax) => typeof entry[ax.key] === 'number');
+      }
+
+      function getModelName(promptId, blindId) {
+        if (!state.blindMap || !state.revealModels) return null;
+        const promptMap = state.blindMap.prompts && state.blindMap.prompts[promptId];
+        if (!promptMap || typeof promptMap !== 'object') return null;
+        return promptMap[blindId] || null;
+      }
+
+      function formatCandidateLabel(promptId, blindId, includePrefix = true) {
+        const base = includePrefix ? `Candidate ${blindId}` : blindId;
+        const model = getModelName(promptId, blindId);
+        return model ? `${base} (${model})` : base;
+      }
+
+      function getPromptViewports(prompt) {
+        if (Array.isArray(prompt.viewports) && prompt.viewports.length > 0) {
+          return prompt.viewports;
+        }
+        const set = new Set();
+        (prompt.candidates || []).forEach((c) => {
+          if (c.screenshots && typeof c.screenshots === 'object') {
+            Object.keys(c.screenshots).forEach((k) => set.add(k));
+          }
+        });
+        const list = Array.from(set);
+        return list.length > 0 ? list : ['desktop'];
+      }
+
+      function getActiveViewport(prompt) {
+        const vps = getPromptViewports(prompt);
+        const saved = state.activeViewportByPrompt[prompt.id];
+        if (saved && vps.includes(saved)) return saved;
+        state.activeViewportByPrompt[prompt.id] = vps[0];
+        return vps[0];
+      }
+
+      function getActivePrompt() {
+        if (!state.dataset || !Array.isArray(state.dataset.prompts)) return null;
+        return state.dataset.prompts.find((p) => p.id === state.selectedPromptId) || null;
+      }
+
+      function getFilteredPrompts() {
+        if (!state.dataset || !Array.isArray(state.dataset.prompts)) return [];
+        if (state.categoryFilter === 'all') return state.dataset.prompts;
+        return state.dataset.prompts.filter(
+          (p) => String(p.category || '').toLowerCase() === state.categoryFilter
+        );
+      }
+
+      function getPairSelection(prompt) {
+        const cands = prompt.candidates || [];
+        if (cands.length < 2) return null;
+        const existing = state.pairSelection[prompt.id];
+        const ids = cands.map((c) => c.blind_id);
+        if (
+          existing &&
+          ids.includes(existing.left) &&
+          ids.includes(existing.right) &&
+          existing.left !== existing.right
+        ) {
+          return existing;
+        }
+        const sel = { left: ids[0], right: ids[1] };
+        state.pairSelection[prompt.id] = sel;
+        return sel;
+      }
+
+      function getAllPairs(prompt) {
+        const cands = prompt.candidates || [];
+        const pairs = [];
+        for (let i = 0; i < cands.length; i++) {
+          for (let j = i + 1; j < cands.length; j++) {
+            pairs.push([cands[i].blind_id, cands[j].blind_id]);
+          }
+        }
+        return pairs;
+      }
+
+      function findVoteForPair(votes, id1, id2) {
+        return votes.find(
+          (v) => (v.a === id1 && v.b === id2) || (v.a === id2 && v.b === id1)
+        );
+      }
+
+      function moveToNextUnvotedPair(prompt, showDoneToast = true) {
+        const pairs = getAllPairs(prompt);
+        if (pairs.length === 0) return false;
+        const pState = getPromptState(prompt.id);
+        const unvoted = pairs.find(([a, b]) => !findVoteForPair(pState.pairwise_votes, a, b));
+        if (unvoted) {
+          state.pairSelection[prompt.id] = { left: unvoted[0], right: unvoted[1] };
+          return true;
+        }
+        if (showDoneToast) {
+          showToast('All candidate pairs for this prompt have been voted!');
+        }
+        return false;
+      }
+
+      function castPairwiseVote(prompt, leftId, rightId, winnerValue) {
+        const pState = getPromptState(prompt.id);
+        const idx = pState.pairwise_votes.findIndex(
+          (v) => (v.a === leftId && v.b === rightId) || (v.a === rightId && v.b === leftId)
+        );
+        const voteObj = {
+          a: leftId,
+          b: rightId,
+          winner: winnerValue,
+          at: new Date().toISOString()
+        };
+        if (idx >= 0) {
+          pState.pairwise_votes[idx] = voteObj;
+        } else {
+          pState.pairwise_votes.push(voteObj);
+        }
+        saveScoresToStorage();
+        if (state.autoAdvancePairwise) {
+          moveToNextUnvotedPair(prompt, true);
+        }
+        renderAll();
+      }
+
+      function getCheckStatus(candidate) {
+        if (!candidate.extract_ok || !candidate.render_ok) {
+          return candidate.checks && candidate.checks.status ? candidate.checks.status : 'fail';
+        }
+        const status = candidate.checks && candidate.checks.status ? String(candidate.checks.status).toLowerCase() : 'pass';
+        if (status === 'pass' || status === 'warn' || status === 'fail') return status;
+        return 'warn';
+      }
+
+      function renderStatusPill(candidate) {
+        const st = getCheckStatus(candidate);
+        const cls = st === 'pass' ? 'status-pass' : st === 'warn' ? 'status-warn' : 'status-fail';
+        return `<span class="status-pill ${cls}">${escapeHtml(st)}</span>`;
+      }
+
+      function renderScreenshotStage(prompt, candidate, viewport) {
+        const src = candidate.screenshots && candidate.screenshots[viewport];
+        const safeSrc = safeHref(src);
+        if (!candidate.extract_ok) {
+          return `
+            <div class="screenshot-stage no-image">
+              <div class="missing-placeholder">
+                <strong>Extraction Failed</strong>
+                <span>No valid artifact could be extracted from model output.</span>
+              </div>
+            </div>
+          `;
+        }
+        if (!candidate.render_ok || !safeSrc) {
+          return `
+            <div class="screenshot-stage no-image">
+              <div class="missing-placeholder">
+                <strong>Missing / Render Failed</strong>
+                <span>No screenshot available for viewport "${escapeHtml(viewport)}".</span>
+              </div>
+            </div>
+          `;
+        }
+        return `
+          <div class="screenshot-stage" data-action="open-lightbox" data-blind-id="${escapeHtml(candidate.blind_id)}" title="Click to inspect full-screen">
+            <img src="${escapeHtml(safeSrc)}" alt="Candidate ${escapeHtml(candidate.blind_id)} ${escapeHtml(viewport)}" loading="lazy" data-fallback-vp="${escapeHtml(viewport)}" />
+            <span class="screenshot-zoom-hint">Click to zoom</span>
+          </div>
+        `;
+      }
+
+      function renderSidebar() {
+        const prompts = (state.dataset && state.dataset.prompts) || [];
+        let winnersCount = 0;
+        let scoredCandidates = 0;
+        let totalCandidates = 0;
+        let totalVotes = 0;
+
+        prompts.forEach((p) => {
+          const pState = getPromptState(p.id);
+          if (pState.winner) winnersCount++;
+          const cands = p.candidates || [];
+          totalCandidates += cands.length;
+          cands.forEach((c) => {
+            if (isCandidateScored(pState.scores[c.blind_id])) scoredCandidates++;
+          });
+          totalVotes += pState.pairwise_votes.length;
+        });
+
+        dom.progressSummary.textContent = `${winnersCount} / ${prompts.length} winners`;
+        const pct = prompts.length > 0 ? Math.round((winnersCount / prompts.length) * 100) : 0;
+        dom.progressFill.style.width = `${pct}%`;
+        dom.progressScored.textContent = `${scoredCandidates}/${totalCandidates} scored`;
+        dom.progressVotes.textContent = `${totalVotes} votes`;
+
+        // Update filter counts
+        const counts = { all: prompts.length, web: 0, flutter: 0 };
+        prompts.forEach((p) => {
+          const c = String(p.category || '').toLowerCase();
+          if (c === 'web') counts.web++;
+          else if (c === 'flutter') counts.flutter++;
+        });
+        dom.categoryFilters.querySelectorAll('.filter-tab').forEach((btn) => {
+          const f = btn.dataset.filter;
+          const label = f === 'all' ? 'All' : f === 'web' ? 'Web' : 'Flutter';
+          btn.textContent = `${label} (${counts[f] ?? 0})`;
+          btn.classList.toggle('active', f === state.categoryFilter);
+        });
+
+        const filtered = getFilteredPrompts();
+        if (filtered.length === 0) {
+          dom.promptList.innerHTML = `
+            <div style="padding:16px 10px; color:var(--text-muted); font-size:12.5px; text-align:center;">
+              ${state.dataset ? 'No prompts match this filter.' : 'Load review-data.json to begin.'}
+            </div>
+          `;
+          return;
+        }
+
+        dom.promptList.innerHTML = filtered
+          .map((p) => {
+            const pState = getPromptState(p.id);
+            const cands = p.candidates || [];
+            const scored = cands.filter((c) => isCandidateScored(pState.scores[c.blind_id])).length;
+            const isActive = p.id === state.selectedPromptId;
+            const cat = String(p.category || '').toLowerCase();
+            const catDot = cat === 'flutter' ? 'flutter' : 'web';
+            const winnerModel = pState.winner ? getModelName(p.id, pState.winner) : null;
+            const winnerLabel = pState.winner
+              ? `★ ${pState.winner}${winnerModel ? ' · ' + winnerModel : ''}`
+              : null;
+
+            return `
+              <button type="button" class="prompt-item ${isActive ? 'active' : ''}" data-prompt-id="${escapeHtml(p.id)}">
+                <div class="prompt-item-top">
+                  <span class="prompt-item-title">
+                    <span class="cat-dot ${catDot}"></span>${escapeHtml(p.title || p.id)}
+                  </span>
+                </div>
+                <div class="prompt-item-meta">
+                  <span>${escapeHtml(p.skill || '')}${p.difficulty ? ' · ' + escapeHtml(p.difficulty) : ''}</span>
+                  <span class="prompt-badges">
+                    ${winnerLabel ? `<span class="mini-badge winner">${escapeHtml(winnerLabel)}</span>` : ''}
+                    <span class="mini-badge">${scored}/${cands.length}</span>
+                    ${pState.pairwise_votes.length > 0 ? `<span class="mini-badge">${pState.pairwise_votes.length}v</span>` : ''}
+                  </span>
+                </div>
+              </button>
+            `;
+          })
+          .join('');
+      }
+
+      function renderEmptyState() {
+        const errDetail = state.loadError
+          ? `<p style="color:#fca5a5;">Auto-fetch of <code>../results/review-data.json</code> failed (${escapeHtml(state.loadError)}).</p>`
+          : '';
+        dom.mainPane.innerHTML = `
+          <div class="empty-state">
+            <h2>No Review Data Loaded</h2>
+            ${errDetail}
+            <p>
+              To evaluate candidates offline without CORS restrictions, start the local review server from your project root and open <code>http://localhost:8765/review/</code>:
+            </p>
+            <pre>python3 bench.py report
+python3 bench.py serve</pre>
+            <p>
+              Or, if you opened this file directly via <code>file://</code> or want to inspect another file, select <code>review-data.json</code> manually:
+            </p>
+            <div style="display:flex; gap:10px; flex-wrap:wrap;">
+              <button type="button" class="primary" id="btnEmptyLoadData">Select review-data.json…</button>
+              <button type="button" id="btnEmptyRetryFetch">Retry Auto-Fetch</button>
+            </div>
+          </div>
+        `;
+      }
+
+      function renderPromptHeader(prompt) {
+        const pState = getPromptState(prompt.id);
+        const viewports = getPromptViewports(prompt);
+        const activeVp = getActiveViewport(prompt);
+        const briefOpen = !!state.promptBriefOpen[prompt.id];
+        const cat = String(prompt.category || '').toLowerCase();
+        const catClass = cat === 'flutter' ? 'cat-flutter' : 'cat-web';
+
+        return `
+          <section class="prompt-header">
+            <div class="prompt-header-top">
+              <div class="prompt-title-group">
+                <h1>${escapeHtml(prompt.title || prompt.id)}</h1>
+                <div class="pill-row">
+                  <span class="pill mono">${escapeHtml(prompt.id)}</span>
+                  ${prompt.category ? `<span class="pill ${catClass}">${escapeHtml(prompt.category)}</span>` : ''}
+                  ${prompt.skill ? `<span class="pill">Skill: ${escapeHtml(prompt.skill)}</span>` : ''}
+                  ${prompt.difficulty ? `<span class="pill">Difficulty: ${escapeHtml(prompt.difficulty)}</span>` : ''}
+                  ${pState.winner ? `<span class="pill" style="border-color:rgba(34,197,94,0.45); color:#86efac; background:var(--pass-soft);">Winner: ${escapeHtml(formatCandidateLabel(prompt.id, pState.winner, true))}</span>` : ''}
+                </div>
+              </div>
+
+              <div class="header-controls">
+                <button type="button" data-action="toggle-brief">
+                  ${briefOpen ? 'Hide Prompt Brief' : 'View Prompt Brief'}
+                </button>
+                <div class="segmented" role="group" aria-label="View Mode">
+                  <button type="button" class="${state.viewMode === 'grid' ? 'active' : ''}" data-action="set-mode" data-mode="grid">
+                    Grid (${(prompt.candidates || []).length})
+                  </button>
+                  <button type="button" class="${state.viewMode === 'pairwise' ? 'active' : ''}" data-action="set-mode" data-mode="pairwise">
+                    Pairwise (2-up)
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div class="prompt-brief-box ${briefOpen ? 'open' : ''}">${escapeHtml(prompt.prompt_text || 'No prompt text provided.')}</div>
+
+            <div class="prompt-toolbar">
+              <div class="viewport-tabs" role="tablist" aria-label="Viewport">
+                <span style="font-size:12px; color:var(--text-muted); margin-right:4px;">Viewport:</span>
+                ${viewports
+                  .map(
+                    (vp) => `
+                  <button type="button" class="viewport-tab ${vp === activeVp ? 'active' : ''}" data-action="set-viewport" data-viewport="${escapeHtml(vp)}">
+                    ${escapeHtml(vp)}
+                  </button>
+                `
+                  )
+                  .join('')}
+              </div>
+              <div style="font-size:12px; color:var(--text-muted);">
+                ${state.viewMode === 'pairwise' ? 'Shortcuts: <code>1</code> Left · <code>2</code> Right · <code>T</code> Tie · <code>N</code> Next pair' : 'Click any screenshot for full-screen lightbox'}
+              </div>
+            </div>
+          </section>
+        `;
+      }
+
+      function renderIssuesList(candidate) {
+        const issues = (candidate.checks && Array.isArray(candidate.checks.issues)) ? candidate.checks.issues : [];
+        if (issues.length === 0) return '';
+        return issues
+          .map((item) => {
+            if (typeof item === 'string') return `<li>${escapeHtml(item)}</li>`;
+            if (item && typeof item === 'object') {
+              return `<li>${escapeHtml(item.message || item.summary || JSON.stringify(item))}</li>`;
+            }
+            return `<li>${escapeHtml(String(item))}</li>`;
+          })
+          .join('');
+      }
+
+      function renderCandidateCard(prompt, candidate, activeVp, options = {}) {
+        const pState = getPromptState(prompt.id);
+        const isWinner = pState.winner === candidate.blind_id;
+        const scoreEntry = pState.scores[candidate.blind_id] || {};
+        const modelName = getModelName(prompt.id, candidate.blind_id);
+        const issues = (candidate.checks && Array.isArray(candidate.checks.issues)) ? candidate.checks.issues : [];
+        const issueKey = `${prompt.id}::${candidate.blind_id}`;
+        const issuesOpen = !!state.expandedIssues[issueKey];
+        const hasNotes = typeof scoreEntry.notes === 'string' && scoreEntry.notes.trim().length > 0;
+        const notesOpen = state.expandedNotes[issueKey] !== undefined ? !!state.expandedNotes[issueKey] : hasNotes;
+        const artifactHref = safeHref(candidate.artifact_path);
+        const summaryText = (candidate.checks && candidate.checks.summary) || (candidate.render_ok ? 'Rendered' : 'Render failed');
+
+        return `
+          <article class="candidate-card ${isWinner ? 'is-winner' : ''}">
+            <div class="card-head">
+              <div class="card-title-row">
+                <span class="candidate-name">${options.prefixLabel ? escapeHtml(options.prefixLabel) + ' · ' : ''}Candidate ${escapeHtml(candidate.blind_id)}</span>
+                ${modelName ? `<span class="model-reveal-badge">${escapeHtml(modelName)}</span>` : ''}
+                ${renderStatusPill(candidate)}
+                ${state.revealModels ? `<span class="latency-tag">${escapeHtml(formatLatency(candidate.latency_ms))}</span>` : ''}
+              </div>
+              <button type="button" class="winner-btn ${isWinner ? 'active' : ''}" data-action="toggle-winner" data-blind-id="${escapeHtml(candidate.blind_id)}">
+                ${isWinner ? '★ Winner' : 'Pick Winner'}
+              </button>
+            </div>
+
+            ${renderScreenshotStage(prompt, candidate, activeVp)}
+
+            <div class="card-body">
+              <div class="checks-row">
+                <span class="checks-summary" title="${escapeHtml(issues.map((x) => (typeof x === 'string' ? x : JSON.stringify(x))).join('; '))}">${escapeHtml(summaryText)}</span>
+                <div class="card-links">
+                  ${issues.length > 0 ? `<button type="button" style="padding:2px 8px; font-size:11.5px;" data-action="toggle-issues" data-blind-id="${escapeHtml(candidate.blind_id)}">${issuesOpen ? 'Hide' : 'Issues'} (${issues.length})</button>` : ''}
+                  ${artifactHref ? `<a href="${escapeHtml(artifactHref)}" target="_blank" rel="noopener noreferrer">Open Artifact &nearr;</a>` : ''}
+                </div>
+              </div>
+
+              ${issues.length > 0 ? `<div class="issues-box ${issuesOpen ? 'open' : ''}"><ul>${renderIssuesList(candidate)}</ul></div>` : ''}
+
+              <div class="rubric-box">
+                ${RUBRIC_AXES.map((ax) => {
+                  const val = scoreEntry[ax.key];
+                  return `
+                    <div class="rubric-row">
+                      <span class="rubric-label">${escapeHtml(ax.label)}</span>
+                      <div class="score-dots">
+                        ${[1, 2, 3, 4, 5]
+                          .map(
+                            (n) => `
+                          <button type="button" class="score-btn ${val === n ? 'active' : ''}" data-action="set-score" data-blind-id="${escapeHtml(candidate.blind_id)}" data-axis="${escapeHtml(ax.key)}" data-value="${n}">${n}</button>
+                        `
+                          )
+                          .join('')}
+                      </div>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+
+              <div style="display:flex; justify-content:space-between; align-items:center;">
+                <button type="button" style="padding:4px 9px; font-size:11.5px;" data-action="toggle-notes" data-blind-id="${escapeHtml(candidate.blind_id)}">
+                  ${notesOpen ? 'Hide Notes' : hasNotes ? 'Show Notes ●' : '+ Add Notes'}
+                </button>
+              </div>
+              <textarea class="notes-area ${notesOpen ? 'open' : ''}" placeholder="Observations for Candidate ${escapeHtml(candidate.blind_id)}..." data-action="edit-notes" data-blind-id="${escapeHtml(candidate.blind_id)}">${escapeHtml(scoreEntry.notes || '')}</textarea>
+            </div>
+          </article>
+        `;
+      }
+
+      function renderGridMode(prompt, activeVp) {
+        const cands = prompt.candidates || [];
+        if (cands.length === 0) {
+          return `<div class="empty-state"><h2>No Candidates</h2><p>This prompt has no candidates in review-data.json.</p></div>`;
+        }
+        return `
+          <div class="candidates-grid">
+            ${cands.map((c) => renderCandidateCard(prompt, c, activeVp)).join('')}
+          </div>
+        `;
+      }
+
+      function renderPairwiseMode(prompt, activeVp) {
+        const cands = prompt.candidates || [];
+        if (cands.length < 2) {
+          return `<div class="empty-state"><h2>Need at Least 2 Candidates</h2><p>Pairwise comparison requires at least two candidates for this prompt.</p></div>`;
+        }
+        const sel = getPairSelection(prompt);
+        const leftCand = cands.find((c) => c.blind_id === sel.left) || cands[0];
+        const rightCand = cands.find((c) => c.blind_id === sel.right) || cands[1];
+        const pState = getPromptState(prompt.id);
+        const allPairs = getAllPairs(prompt);
+        const votedCount = allPairs.filter(([a, b]) => findVoteForPair(pState.pairwise_votes, a, b)).length;
+        const currentVote = findVoteForPair(pState.pairwise_votes, leftCand.blind_id, rightCand.blind_id);
+
+        // Tallies per candidate
+        const tallies = {};
+        cands.forEach((c) => {
+          tallies[c.blind_id] = { w: 0, l: 0, t: 0 };
+        });
+        pState.pairwise_votes.forEach((v) => {
+          if (!tallies[v.a] || !tallies[v.b]) return;
+          if (v.winner === 'tie') {
+            tallies[v.a].t++;
+            tallies[v.b].t++;
+          } else if (v.winner === v.a) {
+            tallies[v.a].w++;
+            tallies[v.b].l++;
+          } else if (v.winner === v.b) {
+            tallies[v.b].w++;
+            tallies[v.a].l++;
+          }
+        });
+
+        const optionHtml = (selectedId) =>
+          cands
+            .map(
+              (c) =>
+                `<option value="${escapeHtml(c.blind_id)}" ${c.blind_id === selectedId ? 'selected' : ''}>${escapeHtml(formatCandidateLabel(prompt.id, c.blind_id, true))}</option>`
+            )
+            .join('');
+
+        return `
+          <section class="pairwise-controls">
+            <div class="pairwise-bar">
+              <div class="pair-pickers">
+                <label style="font-size:12px; color:var(--text-muted);">Left:</label>
+                <select id="pairSelectLeft">${optionHtml(leftCand.blind_id)}</select>
+                <button type="button" data-action="swap-pair" title="Swap Left & Right">&#8646; Swap</button>
+                <label style="font-size:12px; color:var(--text-muted);">Right:</label>
+                <select id="pairSelectRight">${optionHtml(rightCand.blind_id)}</select>
+              </div>
+
+              <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                <label style="display:inline-flex; align-items:center; gap:5px; font-size:12px; color:var(--text-secondary); cursor:pointer;">
+                  <input type="checkbox" id="chkAutoAdvance" ${state.autoAdvancePairwise ? 'checked' : ''} />
+                  Auto-advance
+                </label>
+                <span class="mini-badge">${votedCount} / ${allPairs.length} pairs voted</span>
+                <button type="button" data-action="next-unvoted-pair">Next Unvoted Pair [N]</button>
+              </div>
+            </div>
+
+            <div class="pairwise-vote-bar">
+              <button type="button" class="vote-btn ${currentVote && currentVote.winner === leftCand.blind_id ? 'primary' : ''}" data-action="vote-left">
+                &larr; ${escapeHtml(formatCandidateLabel(prompt.id, leftCand.blind_id, true))} Wins <kbd>1</kbd>
+              </button>
+              <button type="button" class="vote-btn ${currentVote && currentVote.winner === 'tie' ? 'primary' : ''}" data-action="vote-tie">
+                Tie <kbd>T</kbd>
+              </button>
+              <button type="button" class="vote-btn ${currentVote && currentVote.winner === rightCand.blind_id ? 'primary' : ''}" data-action="vote-right">
+                ${escapeHtml(formatCandidateLabel(prompt.id, rightCand.blind_id, true))} Wins &rarr; <kbd>2</kbd>
+              </button>
+            </div>
+
+            <div class="pairwise-tally-row">
+              <span>Tallies:</span>
+              ${cands
+                .map((c) => {
+                  const t = tallies[c.blind_id];
+                  return `<span class="tally-chip">${escapeHtml(formatCandidateLabel(prompt.id, c.blind_id, false))}: ${t.w}W-${t.l}L-${t.t}T</span>`;
+                })
+                .join('')}
+            </div>
+
+            ${
+              pState.pairwise_votes.length > 0
+                ? `<div class="vote-history">
+                    ${pState.pairwise_votes
+                      .map((v, i) => {
+                        const aLabel = formatCandidateLabel(prompt.id, v.a, false);
+                        const bLabel = formatCandidateLabel(prompt.id, v.b, false);
+                        const res = v.winner === 'tie' ? 'Tie' : `${formatCandidateLabel(prompt.id, v.winner, false)} won`;
+                        return `
+                          <span class="vote-chip">
+                            ${escapeHtml(aLabel)} vs ${escapeHtml(bLabel)} &rarr; ${escapeHtml(res)}
+                            <button type="button" data-action="delete-vote" data-vote-index="${i}" title="Remove vote">&times;</button>
+                          </span>
+                        `;
+                      })
+                      .join('')}
+                  </div>`
+                : ''
+            }
+          </section>
+
+          <div class="pairwise-grid">
+            ${renderCandidateCard(prompt, leftCand, activeVp, { prefixLabel: 'Left [1]' })}
+            ${renderCandidateCard(prompt, rightCand, activeVp, { prefixLabel: 'Right [2]' })}
+          </div>
+        `;
+      }
+
+      function renderMainPane() {
+        if (!state.dataset || !Array.isArray(state.dataset.prompts) || state.dataset.prompts.length === 0) {
+          renderEmptyState();
+          return;
+        }
+        const prompt = getActivePrompt();
+        if (!prompt) {
+          dom.mainPane.innerHTML = `<div class="empty-state"><h2>Select a Prompt</h2><p>Choose a prompt from the left sidebar.</p></div>`;
+          return;
+        }
+        const activeVp = getActiveViewport(prompt);
+        const headerHtml = renderPromptHeader(prompt);
+        const bodyHtml =
+          state.viewMode === 'pairwise'
+            ? renderPairwiseMode(prompt, activeVp)
+            : renderGridMode(prompt, activeVp);
+        dom.mainPane.innerHTML = headerHtml + bodyHtml;
+      }
+
+      function renderUnblindBanner() {
+        if (!state.blindMap) {
+          dom.unblindBanner.classList.remove('visible');
+          return;
+        }
+        dom.unblindBanner.classList.add('visible');
+        const seedText = state.blindMap.seed !== undefined ? `Seed ${state.blindMap.seed}` : 'Map loaded';
+        const genText = state.blindMap.generated_at ? ` · ${state.blindMap.generated_at}` : '';
+        dom.unblindBannerText.textContent = state.revealModels
+          ? `Model names are currently visible (${seedText}${genText}).`
+          : `Blind map loaded (${seedText}${genText}), model names hidden.`;
+        dom.btnToggleReveal.textContent = state.revealModels ? 'Re-hide Models' : 'Show Model Names';
+      }
+
+      function renderAll() {
+        renderUnblindBanner();
+        renderSidebar();
+        renderMainPane();
+        if (state.lightbox.open) {
+          renderLightboxContent();
+        }
+      }
+
+      // Lightbox
+      function openLightbox(blindId) {
+        const prompt = getActivePrompt();
+        if (!prompt) return;
+        const cands = prompt.candidates || [];
+        const idx = cands.findIndex((c) => c.blind_id === blindId);
+        if (idx < 0) return;
+        state.lightbox.open = true;
+        state.lightbox.candidateIdx = idx;
+        state.lightbox.actualSize = false;
+        dom.lightbox.classList.add('open');
+        renderLightboxContent();
+      }
+
+      function closeLightbox() {
+        state.lightbox.open = false;
+        dom.lightbox.classList.remove('open');
+      }
+
+      function renderLightboxContent() {
+        const prompt = getActivePrompt();
+        if (!prompt) return closeLightbox();
+        const cands = prompt.candidates || [];
+        if (cands.length === 0) return closeLightbox();
+        const idx = ((state.lightbox.candidateIdx % cands.length) + cands.length) % cands.length;
+        state.lightbox.candidateIdx = idx;
+        const cand = cands[idx];
+        const vp = getActiveViewport(prompt);
+        const src = safeHref(cand.screenshots && cand.screenshots[vp]);
+
+        dom.lightboxTitle.textContent = `${formatCandidateLabel(prompt.id, cand.blind_id, true)} (${idx + 1}/${cands.length})`;
+        dom.lightboxViewport.textContent = vp;
+        dom.lightboxDimensions.textContent = '';
+        dom.btnLbZoom.textContent = state.lightbox.actualSize ? 'Zoom: 100%' : 'Zoom: Fit';
+        dom.lightboxBody.classList.toggle('actual-size', state.lightbox.actualSize);
+
+        if (src && cand.render_ok) {
+          dom.lightboxImg.style.display = 'block';
+          dom.lightboxImg.src = src;
+          dom.lightboxImg.alt = `Candidate ${cand.blind_id} ${vp}`;
+        } else {
+          dom.lightboxImg.style.display = 'none';
+          dom.lightboxImg.removeAttribute('src');
+          dom.lightboxDimensions.textContent = 'No screenshot for this viewport';
+        }
+      }
+
+      dom.lightboxImg.addEventListener('load', () => {
+        if (dom.lightboxImg.naturalWidth && dom.lightboxImg.naturalHeight) {
+          dom.lightboxDimensions.textContent = `${dom.lightboxImg.naturalWidth} × ${dom.lightboxImg.naturalHeight}px`;
+        }
+      });
+
+      dom.lightboxImg.addEventListener('error', () => {
+        dom.lightboxImg.style.display = 'none';
+        dom.lightboxDimensions.textContent = 'Failed to load screenshot image';
+      });
+
+      // Dataset loading
+      function applyDataset(data) {
+        if (!data || !Array.isArray(data.prompts)) {
+          throw new Error('Invalid review-data.json: expected a "prompts" array.');
+        }
+        state.dataset = data;
+        state.loadError = null;
+        const incomingMapId = data.blind_map_id || null;
+        const storedMapId = state.scoresStore.blind_map_id || null;
+        const hasExistingScores = Object.keys(state.scoresStore.prompts || {}).length > 0;
+        if (incomingMapId && storedMapId && incomingMapId !== storedMapId && hasExistingScores) {
+          showToast('Blind map changed since last session — consider Reset Scores before scoring.');
+        } else if (incomingMapId && !storedMapId) {
+          state.scoresStore.blind_map_id = incomingMapId;
+          saveScoresToStorage();
+        }
+        if (!state.selectedPromptId || !data.prompts.some((p) => p.id === state.selectedPromptId)) {
+          state.selectedPromptId = data.prompts[0] ? data.prompts[0].id : null;
+        }
+        const gen = data.generated_at ? `Generated ${data.generated_at}` : `${data.prompts.length} prompts`;
+        dom.datasetMeta.textContent = incomingMapId ? `${gen} · map ${incomingMapId}` : gen;
+        renderAll();
+      }
+
+      async function fetchReviewData() {
+        try {
+          const res = await fetch('../results/review-data.json', { cache: 'no-store' });
+          if (!res.ok) {
+            throw new Error(`HTTP ${res.status} ${res.statusText}`);
+          }
+          const data = await res.json();
+          applyDataset(data);
+        } catch (err) {
+          state.dataset = null;
+          state.loadError = err && err.message ? err.message : String(err);
+          dom.datasetMeta.textContent = 'Waiting for review-data.json';
+          renderAll();
+        }
+      }
+
+      // Export / Import / Reset / Unblind
+      function buildExportPayload() {
+        const outPrompts = {};
+        const promptIds = new Set(Object.keys(state.scoresStore.prompts));
+        if (state.dataset && Array.isArray(state.dataset.prompts)) {
+          state.dataset.prompts.forEach((p) => promptIds.add(p.id));
+        }
+
+        promptIds.forEach((pid) => {
+          const pState = state.scoresStore.prompts[pid];
+          if (!pState) return;
+          const cleanScores = {};
+          Object.entries(pState.scores || {}).forEach(([bid, entry]) => {
+            if (!entry || typeof entry !== 'object') return;
+            const cleanEntry = {};
+            let hasAny = false;
+            RUBRIC_AXES.forEach((ax) => {
+              if (typeof entry[ax.key] === 'number') {
+                cleanEntry[ax.key] = entry[ax.key];
+                hasAny = true;
+              }
+            });
+            if (typeof entry.notes === 'string' && entry.notes.length > 0) {
+              cleanEntry.notes = entry.notes;
+              hasAny = true;
+            }
+            if (hasAny) cleanScores[bid] = cleanEntry;
+          });
+
+          const votes = Array.isArray(pState.pairwise_votes) ? pState.pairwise_votes : [];
+          if (pState.winner || votes.length > 0 || Object.keys(cleanScores).length > 0) {
+            outPrompts[pid] = {
+              winner: pState.winner || null,
+              pairwise_votes: votes,
+              scores: cleanScores
+            };
+          }
+        });
+
+        return {
+          version: 1,
+          blind_map_id: (state.dataset && state.dataset.blind_map_id) || state.scoresStore.blind_map_id || null,
+          exported_at: new Date().toISOString(),
+          rubric_axes: RUBRIC_AXES.map((a) => a.key),
+          prompts: outPrompts
+        };
+      }
+
+      function exportScoresJson() {
+        const payload = buildExportPayload();
+        const blob = new Blob([JSON.stringify(payload, null, 2) + '\n'], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'scores.json';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        showToast('Exported scores.json');
+      }
+
+      // Event Delegation
+      dom.categoryFilters.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-filter]');
+        if (!btn) return;
+        state.categoryFilter = btn.dataset.filter;
+        const filtered = getFilteredPrompts();
+        if (filtered.length > 0 && !filtered.some((p) => p.id === state.selectedPromptId)) {
+          state.selectedPromptId = filtered[0].id;
+        }
+        renderAll();
+      });
+
+      dom.promptList.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-prompt-id]');
+        if (!btn) return;
+        state.selectedPromptId = btn.dataset.promptId;
+        renderAll();
+      });
+
+      dom.mainPane.addEventListener('click', (e) => {
+        if (e.target.id === 'btnEmptyLoadData') {
+          dom.fileReviewData.click();
+          return;
+        }
+        if (e.target.id === 'btnEmptyRetryFetch') {
+          fetchReviewData();
+          return;
+        }
+
+        const prompt = getActivePrompt();
+        if (!prompt) return;
+
+        const actionEl = e.target.closest('[data-action]');
+        if (!actionEl) return;
+        const action = actionEl.dataset.action;
+
+        if (action === 'toggle-brief') {
+          state.promptBriefOpen[prompt.id] = !state.promptBriefOpen[prompt.id];
+          renderMainPane();
+        } else if (action === 'set-mode') {
+          state.viewMode = actionEl.dataset.mode === 'pairwise' ? 'pairwise' : 'grid';
+          renderMainPane();
+        } else if (action === 'set-viewport') {
+          state.activeViewportByPrompt[prompt.id] = actionEl.dataset.viewport;
+          renderMainPane();
+        } else if (action === 'toggle-winner') {
+          const bid = actionEl.dataset.blindId;
+          const pState = getPromptState(prompt.id);
+          pState.winner = pState.winner === bid ? null : bid;
+          saveScoresToStorage();
+          renderAll();
+        } else if (action === 'toggle-issues') {
+          const key = `${prompt.id}::${actionEl.dataset.blindId}`;
+          state.expandedIssues[key] = !state.expandedIssues[key];
+          renderMainPane();
+        } else if (action === 'toggle-notes') {
+          const key = `${prompt.id}::${actionEl.dataset.blindId}`;
+          const entry = getCandidateScoreEntry(prompt.id, actionEl.dataset.blindId);
+          const currentlyOpen =
+            state.expandedNotes[key] !== undefined
+              ? !!state.expandedNotes[key]
+              : typeof entry.notes === 'string' && entry.notes.trim().length > 0;
+          state.expandedNotes[key] = !currentlyOpen;
+          renderMainPane();
+        } else if (action === 'set-score') {
+          const bid = actionEl.dataset.blindId;
+          const axis = actionEl.dataset.axis;
+          const val = Number(actionEl.dataset.value);
+          const entry = getCandidateScoreEntry(prompt.id, bid);
+          if (entry[axis] === val) {
+            delete entry[axis];
+          } else {
+            entry[axis] = val;
+          }
+          saveScoresToStorage();
+          renderAll();
+        } else if (action === 'open-lightbox') {
+          openLightbox(actionEl.dataset.blindId);
+        } else if (action === 'swap-pair') {
+          const sel = getPairSelection(prompt);
+          if (sel) {
+            state.pairSelection[prompt.id] = { left: sel.right, right: sel.left };
+            renderMainPane();
+          }
+        } else if (action === 'next-unvoted-pair') {
+          moveToNextUnvotedPair(prompt, true);
+          renderMainPane();
+        } else if (action === 'vote-left') {
+          const sel = getPairSelection(prompt);
+          if (sel) castPairwiseVote(prompt, sel.left, sel.right, sel.left);
+        } else if (action === 'vote-right') {
+          const sel = getPairSelection(prompt);
+          if (sel) castPairwiseVote(prompt, sel.left, sel.right, sel.right);
+        } else if (action === 'vote-tie') {
+          const sel = getPairSelection(prompt);
+          if (sel) castPairwiseVote(prompt, sel.left, sel.right, 'tie');
+        } else if (action === 'delete-vote') {
+          const idx = Number(actionEl.dataset.voteIndex);
+          const pState = getPromptState(prompt.id);
+          if (Number.isInteger(idx) && idx >= 0 && idx < pState.pairwise_votes.length) {
+            pState.pairwise_votes.splice(idx, 1);
+            saveScoresToStorage();
+            renderAll();
+          }
+        }
+      });
+
+      dom.mainPane.addEventListener('change', (e) => {
+        const prompt = getActivePrompt();
+        if (!prompt) return;
+        if (e.target.id === 'pairSelectLeft' || e.target.id === 'pairSelectRight') {
+          const leftEl = document.getElementById('pairSelectLeft');
+          const rightEl = document.getElementById('pairSelectRight');
+          let left = leftEl.value;
+          let right = rightEl.value;
+          if (left === right) {
+            const other = (prompt.candidates || []).find((c) => c.blind_id !== left);
+            if (other) {
+              if (e.target.id === 'pairSelectLeft') right = other.blind_id;
+              else left = other.blind_id;
+            }
+          }
+          state.pairSelection[prompt.id] = { left, right };
+          renderMainPane();
+        } else if (e.target.id === 'chkAutoAdvance') {
+          state.autoAdvancePairwise = !!e.target.checked;
+        }
+      });
+
+      dom.mainPane.addEventListener('input', (e) => {
+        if (e.target.dataset && e.target.dataset.action === 'edit-notes') {
+          const prompt = getActivePrompt();
+          if (!prompt) return;
+          const bid = e.target.dataset.blindId;
+          const entry = getCandidateScoreEntry(prompt.id, bid);
+          entry.notes = e.target.value;
+          saveScoresToStorage();
+        }
+      });
+
+      // Handle broken images cleanly
+      dom.mainPane.addEventListener(
+        'error',
+        (e) => {
+          if (e.target && e.target.tagName === 'IMG') {
+            const stage = e.target.closest('.screenshot-stage');
+            if (stage) {
+              const vp = e.target.dataset.fallbackVp || '';
+              stage.classList.add('no-image');
+              stage.removeAttribute('data-action');
+              stage.innerHTML = `
+                <div class="missing-placeholder">
+                  <strong>Missing / Render Failed</strong>
+                  <span>Could not load screenshot${vp ? ' (' + escapeHtml(vp) + ')' : ''}.</span>
+                </div>
+              `;
+            }
+          }
+        },
+        true
+      );
+
+      // Topbar button wiring
+      document.getElementById('btnLoadReviewData').addEventListener('click', () => dom.fileReviewData.click());
+      document.getElementById('btnExportScores').addEventListener('click', exportScoresJson);
+      document.getElementById('btnImportScores').addEventListener('click', () => dom.fileImportScores.click());
+      document.getElementById('btnUnblind').addEventListener('click', () => dom.fileBlindMap.click());
+
+      document.getElementById('btnResetScores').addEventListener('click', () => {
+        if (!confirm('Reset all scores, winners, pairwise votes, and notes stored in this browser?')) return;
+        state.scoresStore = createEmptyScoresStore();
+        saveScoresToStorage();
+        renderAll();
+        showToast('All local scores cleared.');
+      });
+
+      dom.btnToggleReveal.addEventListener('click', () => {
+        state.revealModels = !state.revealModels;
+        renderAll();
+      });
+
+      dom.btnClearBlindMap.addEventListener('click', () => {
+        state.blindMap = null;
+        state.revealModels = false;
+        renderAll();
+        showToast('Blind map unloaded.');
+      });
+
+      // File inputs
+      dom.fileReviewData.addEventListener('change', async (e) => {
+        const file = e.target.files && e.target.files[0];
+        e.target.value = '';
+        if (!file) return;
+        try {
+          const text = await file.text();
+          applyDataset(JSON.parse(text));
+          showToast(`Loaded ${file.name}`);
+        } catch (err) {
+          alert(`Failed to load review-data.json: ${err.message || err}`);
+        }
+      });
+
+      dom.fileImportScores.addEventListener('change', async (e) => {
+        const file = e.target.files && e.target.files[0];
+        e.target.value = '';
+        if (!file) return;
+        try {
+          const parsed = JSON.parse(await file.text());
+          if (!parsed || typeof parsed !== 'object' || !parsed.prompts || typeof parsed.prompts !== 'object') {
+            throw new Error('Invalid scores.json schema: missing "prompts" object.');
+          }
+          state.scoresStore = {
+            version: 1,
+            blind_map_id: parsed.blind_map_id || (state.dataset && state.dataset.blind_map_id) || null,
+            prompts: parsed.prompts
+          };
+          saveScoresToStorage();
+          renderAll();
+          showToast(`Imported scores from ${file.name}`);
+        } catch (err) {
+          alert(`Failed to import scores.json: ${err.message || err}`);
+        }
+      });
+
+      dom.fileBlindMap.addEventListener('change', async (e) => {
+        const file = e.target.files && e.target.files[0];
+        e.target.value = '';
+        if (!file) return;
+        try {
+          const parsed = JSON.parse(await file.text());
+          if (!parsed || typeof parsed !== 'object' || !parsed.prompts || typeof parsed.prompts !== 'object') {
+            throw new Error('Invalid blind-map.json schema: missing "prompts" object.');
+          }
+          const dsMapId = state.dataset && state.dataset.blind_map_id;
+          if (dsMapId && parsed.blind_map_id && dsMapId !== parsed.blind_map_id) {
+            throw new Error(`blind-map.json (${parsed.blind_map_id}) does not match current review-data.json (${dsMapId}).`);
+          }
+          state.blindMap = parsed;
+          state.revealModels = true;
+          renderAll();
+          showToast('Unblinded: model identities loaded.');
+        } catch (err) {
+          alert(`Failed to load blind-map.json: ${err.message || err}`);
+        }
+      });
+
+      // Lightbox controls
+      dom.btnLbClose.addEventListener('click', closeLightbox);
+      dom.btnLbPrev.addEventListener('click', () => {
+        state.lightbox.candidateIdx -= 1;
+        renderLightboxContent();
+      });
+      dom.btnLbNext.addEventListener('click', () => {
+        state.lightbox.candidateIdx += 1;
+        renderLightboxContent();
+      });
+      dom.btnLbZoom.addEventListener('click', () => {
+        state.lightbox.actualSize = !state.lightbox.actualSize;
+        renderLightboxContent();
+      });
+      dom.lightboxBody.addEventListener('click', (e) => {
+        if (e.target === dom.lightboxBody) closeLightbox();
+      });
+
+      // Keyboard shortcuts
+      document.addEventListener('keydown', (e) => {
+        if (state.lightbox.open) {
+          if (e.key === 'Escape') {
+            e.preventDefault();
+            closeLightbox();
+          } else if (e.key === 'ArrowLeft') {
+            e.preventDefault();
+            state.lightbox.candidateIdx -= 1;
+            renderLightboxContent();
+          } else if (e.key === 'ArrowRight') {
+            e.preventDefault();
+            state.lightbox.candidateIdx += 1;
+            renderLightboxContent();
+          } else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+            const prompt = getActivePrompt();
+            if (!prompt) return;
+            const vps = getPromptViewports(prompt);
+            const cur = getActiveViewport(prompt);
+            const i = vps.indexOf(cur);
+            const nextIdx = e.key === 'ArrowDown' ? (i + 1) % vps.length : (i - 1 + vps.length) % vps.length;
+            state.activeViewportByPrompt[prompt.id] = vps[nextIdx];
+            renderMainPane();
+            renderLightboxContent();
+          } else if (e.key === 'z' || e.key === 'Z') {
+            e.preventDefault();
+            state.lightbox.actualSize = !state.lightbox.actualSize;
+            renderLightboxContent();
+          }
+          return;
+        }
+
+        const tag = document.activeElement && document.activeElement.tagName;
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+
+        if (state.viewMode === 'pairwise') {
+          const prompt = getActivePrompt();
+          if (!prompt) return;
+          const sel = getPairSelection(prompt);
+          if (!sel) return;
+          if (e.key === '1') {
+            e.preventDefault();
+            castPairwiseVote(prompt, sel.left, sel.right, sel.left);
+          } else if (e.key === '2') {
+            e.preventDefault();
+            castPairwiseVote(prompt, sel.left, sel.right, sel.right);
+          } else if (e.key === 't' || e.key === 'T') {
+            e.preventDefault();
+            castPairwiseVote(prompt, sel.left, sel.right, 'tie');
+          } else if (e.key === 'n' || e.key === 'N') {
+            e.preventDefault();
+            moveToNextUnvotedPair(prompt, true);
+            renderMainPane();
+          }
+        }
+      });
+
+      // Boot
+      renderAll();
+      fetchReviewData();
+    })();
+  </script>
+</body>
+</html>
