@@ -1,0 +1,81 @@
+{
+  "id": "flutter-13-unit-converter",
+  "category": "flutter",
+  "initial_checks": [
+    {
+      "name": "category_tabs_present",
+      "type": "text_all",
+      "patterns": ["Length", "Weight", "Temp", "Data"]
+    },
+    {
+      "name": "default_length_conversion",
+      "type": "text_any",
+      "patterns": ["62.14", "62.137", "62.1"]
+    },
+    {
+      "name": "units_and_swap_present",
+      "type": "text_all",
+      "patterns": ["km", "mi", "Swap"]
+    },
+    {
+      "name": "interactive_controls",
+      "type": "min_controls",
+      "count": 6
+    }
+  ],
+  "logic_probes": [
+    {
+      "name": "swap_km_and_mi",
+      "action": {
+        "type": "click_text",
+        "patterns": ["Swap"]
+      },
+      "expect": {
+        "type": "text_any",
+        "patterns": ["160.93", "160.94", "160.9", "161"]
+      }
+    },
+    {
+      "name": "edit_input_value",
+      "reset": true,
+      "action": {
+        "type": "fill_input",
+        "match": "value",
+        "index": 0,
+        "value": "10"
+      },
+      "expect": {
+        "type": "text_any",
+        "patterns": ["6.21", "6.214", "6.2"]
+      }
+    },
+    {
+      "name": "switch_to_temperature",
+      "reset": true,
+      "action": {
+        "type": "click_text",
+        "patterns": ["Temp"]
+      },
+      "expect": {
+        "type": "text_any",
+        "patterns": ["212", "212.0", "212.00"]
+      }
+    },
+    {
+      "name": "switch_to_data",
+      "action": {
+        "type": "click_text",
+        "patterns": ["Data"]
+      },
+      "expect": {
+        "type": "text_any",
+        "patterns": ["MB", "GB", "KB", "TB"]
+      }
+    }
+  ],
+  "human_rubric_focus": [
+    "All four conversion categories (Length, Weight, Temp, Data) calculate accurately including non-linear temperature offsets.",
+    "Swap button cleanly flips From/To units and immediately recalculates both the headline output and multi-unit reference list.",
+    "Tabular numeral readability and clean spacing make the primary output and reference table fast to scan on phone and tablet."
+  ]
+}

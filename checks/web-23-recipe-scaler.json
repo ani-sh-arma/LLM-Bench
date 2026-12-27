@@ -1,0 +1,62 @@
+{
+  "id": "web-23-recipe-scaler",
+  "category": "web",
+  "initial_checks": [
+    {
+      "name": "recipe_and_ingredients_present",
+      "type": "text_all",
+      "patterns": ["Miso Butter Ramen", "Ramen Noodles", "Chicken Broth", "White Miso", "Shiitake"]
+    },
+    {
+      "name": "default_metric_values",
+      "type": "text_all",
+      "patterns": ["400", "1200", "Metric", "US"]
+    },
+    {
+      "name": "interactive_controls",
+      "type": "min_controls",
+      "count": 10
+    }
+  ],
+  "logic_probes": [
+    {
+      "name": "increment_servings_scales_ingredients",
+      "action": {
+        "type": "click_text",
+        "patterns": ["+", "Increase", "Add serving"]
+      },
+      "expect": {
+        "type": "text_any",
+        "patterns": ["500", "1500", "5 servings", "5 Servings"]
+      }
+    },
+    {
+      "name": "toggle_us_units_converts_weights_and_volumes",
+      "reset": true,
+      "action": {
+        "type": "click_text",
+        "patterns": ["US"]
+      },
+      "expect": {
+        "type": "text_any",
+        "patterns": ["14.1", "oz", "cup", "cups"]
+      }
+    },
+    {
+      "name": "checking_ingredient_updates_prep_progress",
+      "reset": true,
+      "action": {
+        "type": "toggle_control",
+        "patterns": ["Ramen Noodles"]
+      },
+      "expect": {
+        "type": "text_changed"
+      }
+    }
+  ],
+  "human_rubric_focus": [
+    "Servings stepper (1-16) scales every ingredient accurately with clean rounding and updates egg counts appropriately.",
+    "Metric / US toggle converts grams to ounces and milliliters to cups coherently while preserving the current serving scale.",
+    "Ingredients and steps feel inviting and kitchen-readable, with check-off states clearly updating the prep progress indicator."
+  ]
+}

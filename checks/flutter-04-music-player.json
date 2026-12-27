@@ -1,0 +1,79 @@
+{
+  "id": "flutter-04-music-player",
+  "category": "flutter",
+  "initial_checks": [
+    {
+      "name": "brand_and_active_track",
+      "type": "text_all",
+      "patterns": ["Echo", "Midnight Glass", "Kora Lane"]
+    },
+    {
+      "name": "queue_and_lyrics_tabs",
+      "type": "text_all",
+      "patterns": ["Up Next", "Lyrics"]
+    },
+    {
+      "name": "interactive_controls",
+      "type": "min_controls",
+      "count": 6
+    },
+    {
+      "name": "custom_paint_album_artwork",
+      "type": "has_graphics",
+      "count": 1
+    }
+  ],
+  "logic_probes": [
+    {
+      "name": "switch_to_lyrics_tab",
+      "action": {
+        "type": "click_text",
+        "patterns": ["Lyrics"]
+      },
+      "expect": {
+        "type": "text_changed"
+      }
+    },
+    {
+      "name": "next_button_loads_driftwood",
+      "reset": true,
+      "action": {
+        "type": "click_text",
+        "patterns": ["Next", "Next track", "Skip Next"]
+      },
+      "expect": {
+        "type": "text_all",
+        "patterns": ["Driftwood"]
+      }
+    },
+    {
+      "name": "select_queued_track_updates_player",
+      "reset": true,
+      "action": {
+        "type": "click_text",
+        "patterns": ["Low Orbit"]
+      },
+      "expect": {
+        "type": "text_any",
+        "patterns": ["3:28", "Low Orbit"]
+      }
+    },
+    {
+      "name": "scrubber_updates_timestamps",
+      "reset": true,
+      "action": {
+        "type": "adjust_slider",
+        "index": 0,
+        "fraction": 0.85
+      },
+      "expect": {
+        "type": "text_changed"
+      }
+    }
+  ],
+  "human_rubric_focus": [
+    "Dark atmospheric styling and layered CustomPaint album artwork look expressive, shift palette per track, and stay free of infinite animations.",
+    "Transport controls (Play/Pause, Previous, Next, favorite heart, scrubber timestamps) update track info and elapsed/remaining durations cleanly.",
+    "Up Next / Lyrics toggle works smoothly and adapts cleanly between scrollable phone layout and side-by-side tablet layout."
+  ]
+}

@@ -1,0 +1,64 @@
+{
+  "id": "flutter-24-2048-puzzle",
+  "category": "flutter",
+  "initial_checks": [
+    {
+      "name": "shows_score_and_best_cards",
+      "type": "text_all",
+      "patterns": ["Score", "Best"]
+    },
+    {
+      "name": "shows_starter_board_tiles",
+      "type": "text_all",
+      "patterns": ["16", "8", "4", "2"]
+    },
+    {
+      "name": "has_directional_controls",
+      "type": "text_all",
+      "patterns": ["Left", "Right", "Up", "Down"]
+    },
+    {
+      "name": "has_new_game_button",
+      "type": "text_any",
+      "patterns": ["New Game", "Reset"]
+    }
+  ],
+  "logic_probes": [
+    {
+      "name": "slide_left_merges_and_scores",
+      "action": {
+        "type": "click_text",
+        "patterns": ["Left"]
+      },
+      "expect": {
+        "type": "text_changed"
+      }
+    },
+    {
+      "name": "second_left_merges_fours",
+      "action": {
+        "type": "click_text",
+        "patterns": ["Left"]
+      },
+      "expect": {
+        "type": "text_any",
+        "patterns": ["12", "16", "20"]
+      }
+    },
+    {
+      "name": "new_game_resets_score",
+      "action": {
+        "type": "click_text",
+        "patterns": ["New Game"]
+      },
+      "expect": {
+        "type": "text_changed"
+      }
+    }
+  ],
+  "human_rubric_focus": [
+    "True 2048 merge mechanics prevent double-merging in a single swipe, spawn new tiles only when the board moves, and update Score/Best accurately.",
+    "Tile colors step clearly with value so high tiles pop, and the 4x4 grid stays square and centered on both phone and tablet.",
+    "Both swipe gestures and directional buttons feel responsive, and New Game resets cleanly while preserving Best score."
+  ]
+}

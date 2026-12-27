@@ -1,0 +1,67 @@
+{
+  "id": "flutter-22-plant-care",
+  "category": "flutter",
+  "initial_checks": [
+    {
+      "name": "shows_all_six_plants",
+      "type": "text_all",
+      "patterns": ["Monstera", "Snake Plant", "Fiddle Leaf Fig", "Pothos", "Peace Lily", "Calathea"]
+    },
+    {
+      "name": "shows_watering_urgency_labels",
+      "type": "text_any",
+      "patterns": ["Overdue", "Today", "In 3d", "In 6d"]
+    },
+    {
+      "name": "has_filter_chips",
+      "type": "text_all",
+      "patterns": ["All", "Needs Water", "Low Light"]
+    },
+    {
+      "name": "enough_care_controls",
+      "type": "min_controls",
+      "count": 5
+    }
+  ],
+  "logic_probes": [
+    {
+      "name": "filter_low_light_hides_bright_plants",
+      "action": {
+        "type": "click_text",
+        "patterns": ["Low Light"]
+      },
+      "expect": {
+        "type": "text_absent",
+        "patterns": ["Fiddle Leaf Fig"]
+      }
+    },
+    {
+      "name": "filter_needs_water_hides_snake_plant",
+      "action": {
+        "type": "click_text",
+        "patterns": ["Needs Water"]
+      },
+      "expect": {
+        "type": "text_absent",
+        "patterns": ["Snake Plant"]
+      }
+    },
+    {
+      "name": "water_button_marks_plant_watered",
+      "reset": true,
+      "action": {
+        "type": "click_text",
+        "patterns": ["Water"]
+      },
+      "expect": {
+        "type": "text_any",
+        "patterns": ["Watered", "In 7d"]
+      }
+    }
+  ],
+  "human_rubric_focus": [
+    "Watering urgency (Overdue, Today, upcoming) stands out immediately through calm, clear visual hierarchy rather than noisy clutter.",
+    "Needs Water summary count accurately starts at 4 and decrements live as each thirsty plant is watered.",
+    "Filter chips cleanly slice the list on both phone and tablet, with balanced card density and readable light-requirement metadata."
+  ]
+}

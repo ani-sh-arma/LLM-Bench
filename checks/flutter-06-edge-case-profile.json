@@ -1,0 +1,96 @@
+{
+  "id": "flutter-06-edge-case-profile",
+  "category": "flutter",
+  "initial_checks": [
+    {
+      "name": "hostile_strings_visible",
+      "type": "text_all",
+      "patterns": [
+        "Alexandria Maximilian-Constantinople III",
+        "alexandria.constantinople.operations.department@international-logistics-corp.example.com",
+        "PRCL-2026-INTL-99887766554433221100-EXPRESS-PRIORITY-NORTH",
+        "$12,489,320.00"
+      ]
+    },
+    {
+      "name": "wrapping_order_tags",
+      "type": "text_all",
+      "patterns": [
+        "Customs Cleared",
+        "Temperature Controlled",
+        "Fragile",
+        "Signature Required",
+        "Insured Priority"
+      ]
+    },
+    {
+      "name": "tabs_and_skeleton_present",
+      "type": "text_all",
+      "patterns": ["Active", "Delivered", "Returns", "Skeleton"]
+    },
+    {
+      "name": "interactive_controls",
+      "type": "min_controls",
+      "count": 5
+    }
+  ],
+  "logic_probes": [
+    {
+      "name": "toggle_light_dark_theme",
+      "action": {
+        "type": "toggle_control",
+        "patterns": ["dark", "light", "theme", "mode", "brightness"]
+      },
+      "expect": {
+        "type": "theme_changed"
+      }
+    },
+    {
+      "name": "returns_empty_state",
+      "action": {
+        "type": "click_text",
+        "patterns": ["Returns"]
+      },
+      "expect": {
+        "type": "text_any",
+        "patterns": [
+          "No returns",
+          "no returns",
+          "Start a Return",
+          "No Returns",
+          "nothing to return",
+          "empty"
+        ]
+      }
+    },
+    {
+      "name": "skeleton_hides_orders",
+      "reset": true,
+      "action": {
+        "type": "toggle_control",
+        "patterns": ["Skeleton", "Loading Skeleton"]
+      },
+      "expect": {
+        "type": "text_absent",
+        "patterns": ["$12,489,320.00"]
+      }
+    },
+    {
+      "name": "delivered_tab_shows_history",
+      "reset": true,
+      "action": {
+        "type": "click_text",
+        "patterns": ["Delivered"]
+      },
+      "expect": {
+        "type": "text_any",
+        "patterns": ["PRCL-2026-APAC-88219", "Singapore", "Austin"]
+      }
+    }
+  ],
+  "human_rubric_focus": [
+    "Zero RenderFlex overflow, clipping, or text overlap on both 390px phone and 1024px tablet widths for all extreme-length strings and wrapped tags.",
+    "Theme toggle switches cleanly between balanced Light and Dark Material 3 surfaces with legible contrast throughout.",
+    "Skeleton mode renders crisp static placeholders and the Returns tab presents a thoughtful empty state with a working CTA."
+  ]
+}

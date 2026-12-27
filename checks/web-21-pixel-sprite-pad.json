@@ -1,0 +1,65 @@
+{
+  "id": "web-21-pixel-sprite-pad",
+  "category": "web",
+  "initial_checks": [
+    {
+      "name": "brand_and_tools",
+      "type": "text_all",
+      "patterns": ["BitGrid", "Pencil", "Eraser", "Undo"]
+    },
+    {
+      "name": "mirror_and_clear_controls",
+      "type": "text_all",
+      "patterns": ["Mirror", "Clear"]
+    },
+    {
+      "name": "palette_and_tool_controls",
+      "type": "min_controls",
+      "count": 12
+    },
+    {
+      "name": "canvas_or_svg_graphics",
+      "type": "has_graphics",
+      "count": 1
+    }
+  ],
+  "logic_probes": [
+    {
+      "name": "clear_grid_resets_counter",
+      "action": {
+        "type": "click_text",
+        "patterns": ["Clear Grid", "Clear"]
+      },
+      "expect": {
+        "type": "text_any",
+        "patterns": ["0 / 256", "0/256", "0 of 256", "0 px", "0 pixel", "0 filled", "0 active", "Filled: 0"]
+      }
+    },
+    {
+      "name": "undo_restores_starter_sprite",
+      "action": {
+        "type": "click_text",
+        "patterns": ["Undo"]
+      },
+      "expect": {
+        "type": "text_changed"
+      }
+    },
+    {
+      "name": "toggle_mirror_x_mode",
+      "reset": true,
+      "action": {
+        "type": "toggle_control",
+        "patterns": ["Mirror-X", "Mirror X", "Mirror"]
+      },
+      "expect": {
+        "type": "text_changed"
+      }
+    }
+  ],
+  "human_rubric_focus": [
+    "Starter 16x16 sprite looks recognizable and crisp with clean grid cell boundaries and no accidental text selection while dragging.",
+    "Pencil, Eraser, Bucket Fill (flood-fill), Mirror-X symmetry, Undo history, and Clear Grid all behave accurately on real pixels.",
+    "Live 1:1 miniature preview canvas and filled-pixel counter stay synced immediately after every edit on desktop and mobile."
+  ]
+}

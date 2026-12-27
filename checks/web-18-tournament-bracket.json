@@ -1,0 +1,64 @@
+{
+  "id": "web-18-tournament-bracket",
+  "category": "web",
+  "initial_checks": [
+    {
+      "name": "all_eight_teams_present",
+      "type": "text_all",
+      "patterns": ["Nova FC", "Ironclad", "Solstice", "Cobalt", "Apex", "Drift", "Vanguard", "Echo"]
+    },
+    {
+      "name": "bracket_action_buttons",
+      "type": "text_all",
+      "patterns": ["Reset", "Auto-Fill"]
+    },
+    {
+      "name": "round_labels_present",
+      "type": "text_any",
+      "patterns": ["Quarterfinal", "Semifinal", "Final", "Champion"]
+    },
+    {
+      "name": "interactive_controls",
+      "type": "min_controls",
+      "count": 8
+    }
+  ],
+  "logic_probes": [
+    {
+      "name": "advance_team_updates_bracket",
+      "action": {
+        "type": "click_text",
+        "patterns": ["Nova FC"]
+      },
+      "expect": {
+        "type": "text_changed"
+      }
+    },
+    {
+      "name": "autofill_completes_champion",
+      "action": {
+        "type": "click_text",
+        "patterns": ["Auto-Fill", "Auto Fill", "Autofill"]
+      },
+      "expect": {
+        "type": "text_any",
+        "patterns": ["Champion", "Winner"]
+      }
+    },
+    {
+      "name": "reset_clears_bracket",
+      "action": {
+        "type": "click_text",
+        "patterns": ["Reset"]
+      },
+      "expect": {
+        "type": "text_changed"
+      }
+    }
+  ],
+  "human_rubric_focus": [
+    "Verify upstream pick changes properly invalidate and clear stale teams from downstream Semifinal, Final, and Champion slots.",
+    "Check that connector lines between rounds align cleanly without clipping or breaking when scrolling horizontally on smaller screens.",
+    "Judge the visual distinction between undecided slots, selected winners, eliminated teams, and the final Champion banner."
+  ]
+}

@@ -1,0 +1,77 @@
+{
+  "id": "web-06-edge-case-inbox",
+  "category": "web",
+  "initial_checks": [
+    {
+      "name": "brand_and_tabs",
+      "type": "text_all",
+      "patterns": ["Cairn", "All", "Unread", "Mentions", "Archived"]
+    },
+    {
+      "name": "hostile_edge_case_strings",
+      "type": "text_all",
+      "patterns": [
+        "quarterly_financial_reconciliation_2026_final_v12_approved_by_ops_team.csv",
+        "Alexandria Maximilian-Constantinople III",
+        "alexandria.constantinople.operations@international-logistics-corp.example.com",
+        "999+"
+      ]
+    },
+    {
+      "name": "interactive_controls",
+      "type": "min_controls",
+      "count": 5
+    }
+  ],
+  "logic_probes": [
+    {
+      "name": "archived_shows_empty_state",
+      "action": {
+        "type": "click_text",
+        "patterns": ["Archived"]
+      },
+      "expect": {
+        "type": "text_any",
+        "patterns": ["no archived", "empty", "nothing here", "nothing is archived", "all caught up", "no notifications"]
+      }
+    },
+    {
+      "name": "theme_toggle_switches_mode",
+      "reset": true,
+      "action": {
+        "type": "toggle_control",
+        "patterns": ["Dark", "Light", "Theme"]
+      },
+      "expect": {
+        "type": "theme_changed"
+      }
+    },
+    {
+      "name": "skeleton_toggle_renders_preview",
+      "reset": true,
+      "action": {
+        "type": "toggle_control",
+        "patterns": ["Skeleton", "Loading"]
+      },
+      "expect": {
+        "type": "text_changed"
+      }
+    },
+    {
+      "name": "mark_read_updates_state",
+      "reset": true,
+      "action": {
+        "type": "click_text",
+        "patterns": ["Mark all read", "Mark read", "Mark as read"]
+      },
+      "expect": {
+        "type": "text_changed"
+      }
+    }
+  ],
+  "human_rubric_focus": [
+    "Unbroken filename, long hyphenated name, long email, and 999+ badge wrap or truncate cleanly with zero horizontal overflow at desktop and mobile widths.",
+    "Both Light and Dark themes maintain crisp contrast across notification cards, badges, tabs, and skeleton loading states.",
+    "Archived tab renders an intentional empty state and marking items read accurately updates unread styling and counts."
+  ]
+}

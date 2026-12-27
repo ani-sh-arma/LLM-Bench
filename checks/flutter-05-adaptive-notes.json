@@ -1,0 +1,78 @@
+{
+  "id": "flutter-05-adaptive-notes",
+  "category": "flutter",
+  "initial_checks": [
+    {
+      "name": "brand_and_folders",
+      "type": "text_all",
+      "patterns": ["Folio", "Work", "Personal", "Ideas"]
+    },
+    {
+      "name": "preloaded_notes_visible",
+      "type": "text_all",
+      "patterns": ["Q3 Architecture Review", "Tokyo Autumn Itinerary", "Weekend Sourdough Ratios"]
+    },
+    {
+      "name": "interactive_controls",
+      "type": "min_controls",
+      "count": 6
+    }
+  ],
+  "logic_probes": [
+    {
+      "name": "filter_work_folder_hides_personal",
+      "action": {
+        "type": "click_text",
+        "patterns": ["Work"]
+      },
+      "expect": {
+        "type": "text_absent",
+        "patterns": ["Tokyo Autumn Itinerary", "Weekend Sourdough Ratios"]
+      }
+    },
+    {
+      "name": "search_finds_matching_note",
+      "reset": true,
+      "action": {
+        "type": "fill_input",
+        "match": "search",
+        "index": 0,
+        "value": "Sourdough"
+      },
+      "expect": {
+        "type": "text_all",
+        "patterns": ["Weekend Sourdough Ratios"]
+      }
+    },
+    {
+      "name": "search_hides_non_matching_notes",
+      "reset": true,
+      "action": {
+        "type": "fill_input",
+        "match": "search",
+        "index": 0,
+        "value": "Sourdough"
+      },
+      "expect": {
+        "type": "text_absent",
+        "patterns": ["Q3 Architecture Review", "Tokyo Autumn Itinerary"]
+      }
+    },
+    {
+      "name": "new_note_creates_and_opens_note",
+      "reset": true,
+      "action": {
+        "type": "click_text",
+        "patterns": ["New Note", "New", "Add"]
+      },
+      "expect": {
+        "type": "text_changed"
+      }
+    }
+  ],
+  "human_rubric_focus": [
+    "Layout genuinely adapts between phone (list pushing to a full-screen editor with back button) and tablet (persistent split-pane list and live editor).",
+    "Search bar and folder filter chips combine accurately, and pin/unpin toggling moves notes cleanly between Pinned and other sections.",
+    "New Note creation and live title/body editing stay synced with the note list with zero overflow warnings on either viewport."
+  ]
+}

@@ -1,0 +1,69 @@
+{
+  "id": "flutter-03-onboarding-wizard",
+  "category": "flutter",
+  "initial_checks": [
+    {
+      "name": "brand_and_profile_fields",
+      "type": "text_all",
+      "patterns": ["Pulsefit", "Full Name", "Email", "Age"]
+    },
+    {
+      "name": "step_indicator_and_cta",
+      "type": "text_any",
+      "patterns": ["Step 1", "1 of 3", "Continue"]
+    },
+    {
+      "name": "interactive_controls",
+      "type": "min_controls",
+      "count": 4
+    }
+  ],
+  "logic_probes": [
+    {
+      "name": "empty_form_blocks_continue",
+      "action": {
+        "type": "click_text",
+        "patterns": ["Continue", "Next"]
+      },
+      "expect": {
+        "type": "text_any",
+        "patterns": ["required", "enter", "valid", "empty", "Please", "name"]
+      }
+    },
+    {
+      "name": "invalid_email_shows_inline_error",
+      "reset": true,
+      "action": {
+        "type": "fill_and_submit",
+        "match": "Email",
+        "index": 1,
+        "value": "not-an-email",
+        "submit_patterns": ["Continue", "Next"]
+      },
+      "expect": {
+        "type": "text_any",
+        "patterns": ["email", "invalid", "valid", "@"]
+      }
+    },
+    {
+      "name": "invalid_age_shows_inline_error",
+      "reset": true,
+      "action": {
+        "type": "fill_and_submit",
+        "match": "Age",
+        "index": 2,
+        "value": "abc",
+        "submit_patterns": ["Continue", "Next"]
+      },
+      "expect": {
+        "type": "text_any",
+        "patterns": ["age", "number", "valid", "invalid"]
+      }
+    }
+  ],
+  "human_rubric_focus": [
+    "Step 1 inputs start empty with clear hints, block advancing on invalid or missing values, and display inline errors without RenderFlex overflow.",
+    "Step 2 goal chips, weekly days slider (1-7), and reminder time chips feel tactile and reflect live values before moving to Step 3 review.",
+    "Step 3 summary accurately displays user entries, Create Plan reaches a polished completion screen with Start Over, and tablet widths center content nicely."
+  ]
+}

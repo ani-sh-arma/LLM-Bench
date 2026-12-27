@@ -1,0 +1,70 @@
+{
+  "id": "web-10-regex-tester",
+  "category": "web",
+  "initial_checks": [
+    {
+      "name": "brand_and_presets",
+      "type": "text_all",
+      "patterns": ["MatchForge", "IPv4", "ISO Dates", "HTTP Errors"]
+    },
+    {
+      "name": "log_ips_present",
+      "type": "text_all",
+      "patterns": ["192.168.14.8", "10.0.4.21", "172.16.20.45", "203.0.113.17"]
+    },
+    {
+      "name": "initial_match_count",
+      "type": "text_any",
+      "patterns": ["4 match", "4 matches", "Matches: 4", "Count: 4", "4 found"]
+    },
+    {
+      "name": "interactive_controls",
+      "type": "min_controls",
+      "count": 5
+    }
+  ],
+  "logic_probes": [
+    {
+      "name": "preset_http_errors",
+      "action": {
+        "type": "click_text",
+        "patterns": ["HTTP Errors"]
+      },
+      "expect": {
+        "type": "text_any",
+        "patterns": ["3 match", "3 matches", "Matches: 3", "Count: 3", "3 found"]
+      }
+    },
+    {
+      "name": "preset_iso_dates",
+      "reset": true,
+      "action": {
+        "type": "click_text",
+        "patterns": ["ISO Dates"]
+      },
+      "expect": {
+        "type": "text_any",
+        "patterns": ["6 match", "6 matches", "Matches: 6", "Count: 6", "6 found"]
+      }
+    },
+    {
+      "name": "invalid_regex_handled_gracefully",
+      "reset": true,
+      "action": {
+        "type": "fill_input",
+        "match": "pattern",
+        "index": 0,
+        "value": "[unclosed"
+      },
+      "expect": {
+        "type": "text_any",
+        "patterns": ["invalid", "error", "syntax", "unterminated"]
+      }
+    }
+  ],
+  "human_rubric_focus": [
+    "Inline match highlighting in the 6-line access log aligns accurately and avoids XSS/HTML-injection issues when escaping log text.",
+    "Match count and capture group table stay accurate for IPv4 (4), ISO Dates (6), HTTP Errors (3), and flag toggles (g/i/m).",
+    "Malformed regex syntax and zero-length matches are handled cleanly without throwing unhandled errors or freezing the browser."
+  ]
+}

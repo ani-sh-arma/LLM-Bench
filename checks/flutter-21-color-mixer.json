@@ -1,0 +1,66 @@
+{
+  "id": "flutter-21-color-mixer",
+  "category": "flutter",
+  "initial_checks": [
+    {
+      "name": "shows_default_hex_and_rgb",
+      "type": "text_all",
+      "patterns": ["#2563EB", "37", "99", "235"]
+    },
+    {
+      "name": "shows_wcag_contrast_readout",
+      "type": "text_any",
+      "patterns": ["5.17", "5.2", "4.06", "4.1", "AA"]
+    },
+    {
+      "name": "has_harmony_tabs",
+      "type": "text_all",
+      "patterns": ["Complementary", "Analogous", "Triadic"]
+    },
+    {
+      "name": "enough_mixer_controls",
+      "type": "min_controls",
+      "count": 5
+    }
+  ],
+  "logic_probes": [
+    {
+      "name": "switch_harmony_to_triadic",
+      "action": {
+        "type": "click_text",
+        "patterns": ["Triadic"]
+      },
+      "expect": {
+        "type": "text_changed"
+      }
+    },
+    {
+      "name": "save_current_swatch",
+      "action": {
+        "type": "click_text",
+        "patterns": ["Save Swatch"]
+      },
+      "expect": {
+        "type": "text_changed"
+      }
+    },
+    {
+      "name": "drag_red_slider_to_max",
+      "reset": true,
+      "action": {
+        "type": "adjust_slider",
+        "index": 0,
+        "fraction": 1.0
+      },
+      "expect": {
+        "type": "text_any",
+        "patterns": ["#FF63EB", "#ff63eb", "FF63EB", "255"]
+      }
+    }
+  ],
+  "human_rubric_focus": [
+    "Preview card shows crisp sample contrast text over the live color, with accurate WCAG 2.1 ratios and clear AA/AAA pass/fail badges for White and Black.",
+    "RGB sliders respond smoothly with visible channel labels/values and immediately update hex, contrast, and harmony swatches.",
+    "Saved palette chips and harmony swatches are neatly grouped with legible hex codes on both phone and tablet."
+  ]
+}

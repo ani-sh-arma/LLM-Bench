@@ -1,0 +1,75 @@
+{
+  "id": "web-15-drum-sequencer",
+  "category": "web",
+  "initial_checks": [
+    {
+      "name": "four_drum_tracks_present",
+      "type": "text_all",
+      "patterns": ["Kick", "Snare", "Hi-Hat", "Clap"]
+    },
+    {
+      "name": "bpm_and_transport_present",
+      "type": "text_all",
+      "patterns": ["120", "Play"]
+    },
+    {
+      "name": "preset_and_clear_buttons",
+      "type": "text_all",
+      "patterns": ["House", "Hip-Hop", "Clear"]
+    },
+    {
+      "name": "grid_pad_controls",
+      "type": "min_controls",
+      "count": 16
+    }
+  ],
+  "logic_probes": [
+    {
+      "name": "clear_resets_step_count",
+      "action": {
+        "type": "click_text",
+        "patterns": ["Clear"]
+      },
+      "expect": {
+        "type": "text_changed"
+      }
+    },
+    {
+      "name": "load_hiphop_preset",
+      "action": {
+        "type": "click_text",
+        "patterns": ["Hip-Hop", "Hip Hop"]
+      },
+      "expect": {
+        "type": "text_changed"
+      }
+    },
+    {
+      "name": "load_house_preset",
+      "action": {
+        "type": "click_text",
+        "patterns": ["House"]
+      },
+      "expect": {
+        "type": "text_changed"
+      }
+    },
+    {
+      "name": "bpm_slider_updates_tempo",
+      "action": {
+        "type": "adjust_slider",
+        "index": 0,
+        "fraction": 0.75
+      },
+      "expect": {
+        "type": "text_any",
+        "patterns": ["14", "15", "16", "13"]
+      }
+    }
+  ],
+  "human_rubric_focus": [
+    "Verify Play/Stop cleanly steps the playhead across 16 columns without throwing Web Audio errors in muted or headless browsers.",
+    "Check that House and Hip-Hop presets load genuinely distinct musical grooves, Clear zeroes all active pads, and clicking individual pads toggles state and count.",
+    "Assess visual rhythm of the 4x16 grid (beat grouping every 4 steps), tactile active states, and horizontal usability on mobile."
+  ]
+}

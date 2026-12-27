@@ -1,0 +1,68 @@
+{
+  "id": "flutter-23-packing-checklist",
+  "category": "flutter",
+  "initial_checks": [
+    {
+      "name": "shows_budget_and_key_items",
+      "type": "text_all",
+      "patterns": ["7.0 kg", "MacBook Air", "Rain Jacket", "Running Shoes"]
+    },
+    {
+      "name": "shows_initial_packed_weight_and_count",
+      "type": "text_any",
+      "patterns": ["2.39", "2.4", "2390", "5 / 10", "5/10"]
+    },
+    {
+      "name": "has_category_filter_chips",
+      "type": "text_all",
+      "patterns": ["All", "Clothing", "Tech", "Toiletries", "Docs"]
+    },
+    {
+      "name": "enough_checklist_controls",
+      "type": "min_controls",
+      "count": 6
+    }
+  ],
+  "logic_probes": [
+    {
+      "name": "filter_docs_hides_tech_items",
+      "action": {
+        "type": "click_text",
+        "patterns": ["Docs"]
+      },
+      "expect": {
+        "type": "text_absent",
+        "patterns": ["MacBook Air"]
+      }
+    },
+    {
+      "name": "toggle_running_shoes_updates_weight",
+      "reset": true,
+      "action": {
+        "type": "toggle_control",
+        "patterns": ["Running Shoes"]
+      },
+      "expect": {
+        "type": "text_any",
+        "patterns": ["3.07", "3.1", "3070", "6 / 10", "6/10"]
+      }
+    },
+    {
+      "name": "open_add_item_form",
+      "reset": true,
+      "action": {
+        "type": "click_text",
+        "patterns": ["Add Item"]
+      },
+      "expect": {
+        "type": "text_any",
+        "patterns": ["Name", "Weight", "Grams", "Category", "Save", "Add"]
+      }
+    }
+  ],
+  "human_rubric_focus": [
+    "Carry-on weight progress bar, kg/7.0 kg readout, and packed count give instant visual feedback (including a clear overweight warning state).",
+    "Exact gram weights stay aligned per row and sum accurately across packed items as items are toggled or newly added.",
+    "Category filter chips and the Add Item form work smoothly without clipping on phone or leaving wasted space on tablet."
+  ]
+}

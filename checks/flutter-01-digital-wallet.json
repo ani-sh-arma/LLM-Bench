@@ -1,0 +1,79 @@
+{
+  "id": "flutter-01-digital-wallet",
+  "category": "flutter",
+  "initial_checks": [
+    {
+      "name": "balance_card_and_budget",
+      "type": "text_all",
+      "patterns": ["Ledgerly", "$8,420.50", "4829", "$1,640"]
+    },
+    {
+      "name": "transactions_populated",
+      "type": "text_all",
+      "patterns": ["Blue Bottle Coffee", "Metro Transit", "City Electric", "Fresh Market Groceries"]
+    },
+    {
+      "name": "interactive_controls",
+      "type": "min_controls",
+      "count": 6
+    },
+    {
+      "name": "virtual_card_custom_paint",
+      "type": "has_graphics",
+      "count": 1
+    }
+  ],
+  "logic_probes": [
+    {
+      "name": "reveal_card_digits",
+      "action": {
+        "type": "toggle_control",
+        "patterns": ["Show", "Reveal", "card number", "Hide", "4829"]
+      },
+      "expect": {
+        "type": "text_any",
+        "patterns": ["4532 8910 3341 4829", "4532"]
+      }
+    },
+    {
+      "name": "filter_food_hides_other_categories",
+      "reset": true,
+      "action": {
+        "type": "click_text",
+        "patterns": ["Food"]
+      },
+      "expect": {
+        "type": "text_absent",
+        "patterns": ["City Electric", "Metro Transit"]
+      }
+    },
+    {
+      "name": "filter_bills_recalculates_spend",
+      "reset": true,
+      "action": {
+        "type": "click_text",
+        "patterns": ["Bills"]
+      },
+      "expect": {
+        "type": "text_any",
+        "patterns": ["$141.50", "141.50", "$141.5"]
+      }
+    },
+    {
+      "name": "switch_bottom_nav_to_analytics",
+      "reset": true,
+      "action": {
+        "type": "click_text",
+        "patterns": ["Analytics"]
+      },
+      "expect": {
+        "type": "text_changed"
+      }
+    }
+  ],
+  "human_rubric_focus": [
+    "Strong visual hierarchy across greeting, $8,420.50 balance, CustomPaint virtual debit card, quick actions, budget progress, and grouped transactions with zero overflow.",
+    "Eye toggle cleanly masks/reveals the card digits (4532 8910 3341 4829) and category chips accurately filter rows and recalculate visible spend ($115.00 Food, $103.40 Travel, $141.50 Bills).",
+    "Tablet width avoids stretched mobile rows and the 4-tab NavigationBar transitions cleanly to populated placeholder views."
+  ]
+}

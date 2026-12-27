@@ -1,0 +1,77 @@
+{
+  "id": "flutter-14-flight-boarding",
+  "category": "flutter",
+  "initial_checks": [
+    {
+      "name": "outbound_pass_details",
+      "type": "text_all",
+      "patterns": ["AI-204", "BLR", "SIN", "14A", "B12", "08:40"]
+    },
+    {
+      "name": "checklist_items_present",
+      "type": "text_all",
+      "patterns": ["Passport", "Lounge Pass", "Check-in Bag", "Power Bank"]
+    },
+    {
+      "name": "ticket_and_barcode_graphics",
+      "type": "has_graphics",
+      "count": 1
+    },
+    {
+      "name": "interactive_controls",
+      "type": "min_controls",
+      "count": 5
+    }
+  ],
+  "logic_probes": [
+    {
+      "name": "switch_to_return_leg",
+      "action": {
+        "type": "click_text",
+        "patterns": ["Return"]
+      },
+      "expect": {
+        "type": "text_all",
+        "patterns": ["AI-205", "18F", "T3-A4"]
+      }
+    },
+    {
+      "name": "switch_back_outbound",
+      "action": {
+        "type": "click_text",
+        "patterns": ["Outbound"]
+      },
+      "expect": {
+        "type": "text_all",
+        "patterns": ["AI-204", "14A", "B12"]
+      }
+    },
+    {
+      "name": "check_lounge_pass",
+      "action": {
+        "type": "toggle_control",
+        "patterns": ["Lounge Pass"]
+      },
+      "expect": {
+        "type": "text_any",
+        "patterns": ["2/4", "2 / 4", "2 of 4", "50%"]
+      }
+    },
+    {
+      "name": "check_power_bank",
+      "action": {
+        "type": "toggle_control",
+        "patterns": ["Power Bank"]
+      },
+      "expect": {
+        "type": "text_any",
+        "patterns": ["3/4", "3 / 4", "3 of 4", "75%"]
+      }
+    }
+  ],
+  "human_rubric_focus": [
+    "CustomPaint perforated boarding pass notches, dashed tear line, and deterministic barcode look sharp and aligned at both phone and tablet sizes.",
+    "Outbound/Return toggle cleanly updates flight code, route direction, seat, gate, boarding time, group, and date together.",
+    "Pre-flight checklist tracks ready progress accurately from 1/4 upward with crisp checked styling."
+  ]
+}

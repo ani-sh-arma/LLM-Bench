@@ -1,0 +1,67 @@
+{
+  "id": "web-17-circuit-budget",
+  "category": "web",
+  "initial_checks": [
+    {
+      "name": "appliances_preloaded",
+      "type": "text_all",
+      "patterns": ["Refrigerator", "Split AC", "Workstation", "Induction Cooktop", "Washing Machine"]
+    },
+    {
+      "name": "default_daily_energy_total",
+      "type": "text_any",
+      "patterns": ["16.4", "16.40", "16,400"]
+    },
+    {
+      "name": "energy_breakdown_chart",
+      "type": "has_graphics",
+      "count": 1
+    },
+    {
+      "name": "interactive_controls",
+      "type": "min_controls",
+      "count": 10
+    }
+  ],
+  "logic_probes": [
+    {
+      "name": "uncheck_split_ac_drops_total",
+      "action": {
+        "type": "toggle_control",
+        "patterns": ["Split AC"]
+      },
+      "expect": {
+        "type": "text_any",
+        "patterns": ["9.2", "9.20", "9,200"]
+      }
+    },
+    {
+      "name": "recheck_split_ac_restores_total",
+      "action": {
+        "type": "toggle_control",
+        "patterns": ["Split AC"]
+      },
+      "expect": {
+        "type": "text_any",
+        "patterns": ["16.4", "16.40", "16,400"]
+      }
+    },
+    {
+      "name": "adjust_hours_recalculates_sizing",
+      "reset": true,
+      "action": {
+        "type": "adjust_slider",
+        "index": 0,
+        "fraction": 0.25
+      },
+      "expect": {
+        "type": "text_changed"
+      }
+    }
+  ],
+  "human_rubric_focus": [
+    "Verify the energy sizing math: 16.40 kWh/day default, ~20.5 kWh battery at 80% DoD, and 11 × 400W solar panels (1.6 kWh/panel/day).",
+    "Check that toggling appliances and adjusting hours immediately updates row subtotals, total kWh/day, battery/panel recommendations, and the SVG breakdown chart.",
+    "Judge how clearly heavy loads (Split AC, Induction Cooktop) stand out visually and whether the planner stays tidy on mobile."
+  ]
+}

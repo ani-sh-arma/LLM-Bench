@@ -1,0 +1,68 @@
+{
+  "id": "web-24-transit-route",
+  "category": "web",
+  "initial_checks": [
+    {
+      "name": "brand_and_key_stations",
+      "type": "text_all",
+      "patterns": ["MetroLoop", "Northgate", "Airport", "Central", "Harbor"]
+    },
+    {
+      "name": "default_route_time_and_transfer",
+      "type": "text_all",
+      "patterns": ["22", "transfer"]
+    },
+    {
+      "name": "interactive_controls",
+      "type": "min_controls",
+      "count": 3
+    },
+    {
+      "name": "svg_schematic_map",
+      "type": "has_graphics",
+      "count": 1
+    }
+  ],
+  "logic_probes": [
+    {
+      "name": "swap_reverses_active_route",
+      "action": {
+        "type": "click_text",
+        "patterns": ["Swap", "Reverse", "⇄"]
+      },
+      "expect": {
+        "type": "text_changed"
+      }
+    },
+    {
+      "name": "select_bayview_destination_computes_direct_route",
+      "reset": true,
+      "action": {
+        "type": "fill_input",
+        "match": "Destination",
+        "index": 1,
+        "value": "Bayview"
+      },
+      "expect": {
+        "type": "text_any",
+        "patterns": ["15 min", "15m", "Direct", "0 transfer", "no transfer"]
+      }
+    },
+    {
+      "name": "click_station_updates_route",
+      "reset": true,
+      "action": {
+        "type": "click_text",
+        "patterns": ["Westpark", "Bayview", "TechHub"]
+      },
+      "expect": {
+        "type": "text_changed"
+      }
+    }
+  ],
+  "human_rubric_focus": [
+    "Inline SVG schematic clearly separates Blue and Amber lines with readable non-overlapping station labels and distinct transfer hubs at Central and Harbor.",
+    "Active shortest path highlights cleanly on the map and matches Dijkstra math (3 min/hop + 4 min transfer penalty; Northgate to Airport = 22 min, 1 transfer).",
+    "Origin/Destination changes, Swap action, and station clicking recompute step-by-step path, stop count, transfer badge, and duration smoothly."
+  ]
+}

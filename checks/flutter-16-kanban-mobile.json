@@ -1,0 +1,69 @@
+{
+  "id": "flutter-16-kanban-mobile",
+  "category": "flutter",
+  "initial_checks": [
+    {
+      "name": "has_kanban_columns",
+      "type": "text_all",
+      "patterns": ["To Do", "Doing", "Done"]
+    },
+    {
+      "name": "has_starter_cards",
+      "type": "text_any",
+      "patterns": ["OAuth refresh bug", "Dark mode tokens", "Export CSV"]
+    },
+    {
+      "name": "has_card_and_add_actions",
+      "type": "text_all",
+      "patterns": ["Move", "Add Task"]
+    },
+    {
+      "name": "enough_interactive_controls",
+      "type": "min_controls",
+      "count": 5
+    }
+  ],
+  "logic_probes": [
+    {
+      "name": "move_card_advances_column",
+      "action": {
+        "type": "click_text",
+        "patterns": ["Move"]
+      },
+      "expect": {
+        "type": "text_changed"
+      }
+    },
+    {
+      "name": "open_add_task_sheet",
+      "reset": true,
+      "action": {
+        "type": "click_text",
+        "patterns": ["Add Task"]
+      },
+      "expect": {
+        "type": "text_any",
+        "patterns": ["Title", "Task", "Priority", "Save", "Create", "Add"]
+      }
+    },
+    {
+      "name": "submit_new_task_adds_card",
+      "action": {
+        "type": "fill_and_submit",
+        "match": "title",
+        "index": 0,
+        "value": "Biometric lock",
+        "submit_patterns": ["Save", "Add Task", "Create", "Add"]
+      },
+      "expect": {
+        "type": "text_any",
+        "patterns": ["Biometric lock"]
+      }
+    }
+  ],
+  "human_rubric_focus": [
+    "Adaptive layout cleanly switches between compact column tabs on phone and a readable 3-column board on tablet without overflow.",
+    "Priority badges (High/Medium/Low) and column counts remain visually scannable and stay accurate after moving or adding cards.",
+    "Add Task dialog/sheet feels native, validates non-empty titles cleanly, and places the new task into To Do."
+  ]
+}

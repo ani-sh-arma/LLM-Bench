@@ -1,0 +1,67 @@
+{
+  "id": "web-14-meeting-timezone",
+  "category": "web",
+  "initial_checks": [
+    {
+      "name": "four_cities_present",
+      "type": "text_all",
+      "patterns": ["San Francisco", "London", "Bengaluru", "Tokyo"]
+    },
+    {
+      "name": "status_badges_present",
+      "type": "text_any",
+      "patterns": ["Working", "Stretch", "Off-Hours"]
+    },
+    {
+      "name": "default_14_utc_local_times",
+      "type": "text_any",
+      "patterns": ["19:30", "7:30", "23:00", "11:00"]
+    },
+    {
+      "name": "interactive_controls",
+      "type": "min_controls",
+      "count": 4
+    }
+  ],
+  "logic_probes": [
+    {
+      "name": "utc_slider_updates_times",
+      "action": {
+        "type": "adjust_slider",
+        "index": 0,
+        "fraction": 0.35
+      },
+      "expect": {
+        "type": "text_changed"
+      }
+    },
+    {
+      "name": "toggle_12h_format",
+      "reset": true,
+      "action": {
+        "type": "click_text",
+        "patterns": ["12h", "12-hour", "12H", "AM/PM"]
+      },
+      "expect": {
+        "type": "text_any",
+        "patterns": ["PM", "AM", "pm", "am"]
+      }
+    },
+    {
+      "name": "click_timeline_hour_slot",
+      "reset": true,
+      "action": {
+        "type": "click_text",
+        "patterns": ["08:00", "09:00", "16:00", "17:00"]
+      },
+      "expect": {
+        "type": "text_changed"
+      }
+    }
+  ],
+  "human_rubric_focus": [
+    "Verify half-hour offset math for Bengaluru (UTC+5:30) and midnight wrap-around across all 4 cities at every UTC hour.",
+    "Check that Working (9–18), Stretch (7–9 / 18–21), and Off-Hours statuses update accurately and the overlap score highlights realistic sweet spots.",
+    "Judge how scannable the 24-hour timeline grid and 12h/24h toggle feel on both wide desktop and narrower mobile screens."
+  ]
+}

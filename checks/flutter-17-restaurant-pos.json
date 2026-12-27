@@ -1,0 +1,78 @@
+{
+  "id": "flutter-17-restaurant-pos",
+  "category": "flutter",
+  "initial_checks": [
+    {
+      "name": "has_table_and_menu_tabs",
+      "type": "text_all",
+      "patterns": ["Table 7", "Starters", "Mains", "Drinks", "Desserts"]
+    },
+    {
+      "name": "has_starter_order_items",
+      "type": "text_all",
+      "patterns": ["Bruschetta", "Truffle Pasta"]
+    },
+    {
+      "name": "shows_initial_bill_totals",
+      "type": "text_any",
+      "patterns": ["34.50", "$34.50", "30.00", "$30.00", "17.25", "$17.25"]
+    },
+    {
+      "name": "enough_pos_controls",
+      "type": "min_controls",
+      "count": 6
+    }
+  ],
+  "logic_probes": [
+    {
+      "name": "switch_to_mains_tab",
+      "action": {
+        "type": "click_text",
+        "patterns": ["Mains"]
+      },
+      "expect": {
+        "type": "text_all",
+        "patterns": ["Grilled Salmon", "Herb Chicken"]
+      }
+    },
+    {
+      "name": "add_grilled_salmon_updates_bill",
+      "action": {
+        "type": "click_text",
+        "patterns": ["Grilled Salmon"]
+      },
+      "expect": {
+        "type": "text_any",
+        "patterns": ["54.00", "$54.00", "$54", "62.10", "$62.10", "31.05", "$31.05"]
+      }
+    },
+    {
+      "name": "switch_to_drinks_tab",
+      "action": {
+        "type": "click_text",
+        "patterns": ["Drinks"]
+      },
+      "expect": {
+        "type": "text_any",
+        "patterns": ["Matcha Latte", "Sparkling Water"]
+      }
+    },
+    {
+      "name": "add_burrata_recalculates_from_fresh_order",
+      "reset": true,
+      "action": {
+        "type": "click_text",
+        "patterns": ["Burrata Salad"]
+      },
+      "expect": {
+        "type": "text_any",
+        "patterns": ["42.00", "$42.00", "$42", "48.30", "$48.30", "24.15", "$24.15"]
+      }
+    }
+  ],
+  "human_rubric_focus": [
+    "Menu grid and order ticket balance cleanly across phone and tablet so staff can add items and read totals without excessive scrolling.",
+    "Currency formatting is aligned and mathematically accurate across subtotal, 10% service, 5% tax, grand total, and split-bill per-person share.",
+    "Quantity steppers (+/-) and the 1–6 guest splitter have generous touch targets and handle removing an item at quantity 0 gracefully."
+  ]
+}

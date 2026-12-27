@@ -1,0 +1,67 @@
+{
+  "id": "flutter-19-ev-charging",
+  "category": "flutter",
+  "initial_checks": [
+    {
+      "name": "shows_charge_percentages",
+      "type": "text_all",
+      "patterns": ["34%", "80%"]
+    },
+    {
+      "name": "shows_initial_energy_and_cost",
+      "type": "text_any",
+      "patterns": ["34.5", "9.66", "$9.66"]
+    },
+    {
+      "name": "has_custom_paint_battery_gauge",
+      "type": "has_graphics",
+      "count": 1
+    },
+    {
+      "name": "has_charger_speed_options",
+      "type": "text_any",
+      "patterns": ["Home 11 kW", "11 kW", "Fast 150 kW", "150 kW"]
+    }
+  ],
+  "logic_probes": [
+    {
+      "name": "toggle_fast_charger_updates_eta",
+      "action": {
+        "type": "click_text",
+        "patterns": ["Fast 150 kW", "150 kW", "Fast"]
+      },
+      "expect": {
+        "type": "text_any",
+        "patterns": ["14m", "14 min", "13m", "13 min", "0h 14m", "0:14", "13.8"]
+      }
+    },
+    {
+      "name": "toggle_home_charger_restores_eta",
+      "action": {
+        "type": "click_text",
+        "patterns": ["Home 11 kW", "11 kW", "Home"]
+      },
+      "expect": {
+        "type": "text_any",
+        "patterns": ["3h 08m", "3h 8m", "3h 09m", "3:08", "3.14", "3.1"]
+      }
+    },
+    {
+      "name": "slide_target_charge_to_100",
+      "action": {
+        "type": "adjust_slider",
+        "index": 0,
+        "fraction": 1.0
+      },
+      "expect": {
+        "type": "text_any",
+        "patterns": ["100%", "49.5", "13.86", "$13.86", "4h 30m"]
+      }
+    }
+  ],
+  "human_rubric_focus": [
+    "CustomPaint battery ring/gauge clearly distinguishes current charge (34%) from the planned added range up to target (80%) with crisp arcs and labels.",
+    "Estimated kWh, cost, and charge duration update accurately and smoothly as the target slider moves or charger speed toggles.",
+    "Hero gauge and supporting metric cards scale harmoniously on both phone and tablet without clipped labels or awkward whitespace."
+  ]
+}

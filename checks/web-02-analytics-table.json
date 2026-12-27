@@ -1,0 +1,81 @@
+{
+  "id": "web-02-analytics-table",
+  "category": "web",
+  "initial_checks": [
+    {
+      "name": "brand_and_deliveries",
+      "type": "text_all",
+      "patterns": ["Harborline", "wh_901", "wh_904", "wh_910"]
+    },
+    {
+      "name": "success_rate_kpi",
+      "type": "text_any",
+      "patterns": ["60%", "60.0%"]
+    },
+    {
+      "name": "avg_latency_kpi",
+      "type": "text_any",
+      "patterns": ["561", "561ms", "561 ms"]
+    },
+    {
+      "name": "interactive_controls",
+      "type": "min_controls",
+      "count": 5
+    }
+  ],
+  "logic_probes": [
+    {
+      "name": "filter_failed_keeps_failures",
+      "action": {
+        "type": "click_text",
+        "patterns": ["Failed"]
+      },
+      "expect": {
+        "type": "text_all",
+        "patterns": ["wh_904", "wh_907"]
+      }
+    },
+    {
+      "name": "filter_failed_hides_delivered",
+      "reset": true,
+      "action": {
+        "type": "click_text",
+        "patterns": ["Failed"]
+      },
+      "expect": {
+        "type": "text_absent",
+        "patterns": ["wh_901", "wh_905"]
+      }
+    },
+    {
+      "name": "search_filters_by_endpoint",
+      "reset": true,
+      "action": {
+        "type": "fill_input",
+        "match": "search",
+        "index": 0,
+        "value": "shipping"
+      },
+      "expect": {
+        "type": "text_all",
+        "patterns": ["wh_903", "wh_909"]
+      }
+    },
+    {
+      "name": "row_click_expands_payload",
+      "reset": true,
+      "action": {
+        "type": "click_text",
+        "patterns": ["wh_904"]
+      },
+      "expect": {
+        "type": "text_changed"
+      }
+    }
+  ],
+  "human_rubric_focus": [
+    "KPI cards accurately compute 60% success rate, 561ms average latency, and 2 failed deliveries from the dataset.",
+    "Dense table stays legible with clear status badges, working search/status filtering, and reliable latency sorting.",
+    "Expanded row detail reveals realistic, well-formatted JSON payload and retry attempt timeline."
+  ]
+}

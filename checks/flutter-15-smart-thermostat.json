@@ -1,0 +1,78 @@
+{
+  "id": "flutter-15-smart-thermostat",
+  "category": "flutter",
+  "initial_checks": [
+    {
+      "name": "rooms_present",
+      "type": "text_all",
+      "patterns": ["Living Room", "Bedroom", "Office"]
+    },
+    {
+      "name": "modes_present",
+      "type": "text_all",
+      "patterns": ["Heat", "Cool", "Eco", "Off"]
+    },
+    {
+      "name": "initial_temperature_visible",
+      "type": "text_any",
+      "patterns": ["21°", "21 °", "21"]
+    },
+    {
+      "name": "dial_graphic_present",
+      "type": "has_graphics",
+      "count": 1
+    }
+  ],
+  "logic_probes": [
+    {
+      "name": "increment_temperature",
+      "action": {
+        "type": "click_text",
+        "patterns": ["+"]
+      },
+      "expect": {
+        "type": "text_any",
+        "patterns": ["22°", "22 °", "22"]
+      }
+    },
+    {
+      "name": "switch_to_bedroom",
+      "action": {
+        "type": "click_text",
+        "patterns": ["Bedroom"]
+      },
+      "expect": {
+        "type": "text_any",
+        "patterns": ["19°", "19 °", "19"]
+      }
+    },
+    {
+      "name": "switch_mode_to_eco",
+      "reset": true,
+      "action": {
+        "type": "click_text",
+        "patterns": ["Eco"]
+      },
+      "expect": {
+        "type": "text_changed"
+      }
+    },
+    {
+      "name": "convert_celsius_to_fahrenheit",
+      "reset": true,
+      "action": {
+        "type": "click_text",
+        "patterns": ["°F", "Fahrenheit"]
+      },
+      "expect": {
+        "type": "text_any",
+        "patterns": ["70", "69.8"]
+      }
+    }
+  ],
+  "human_rubric_focus": [
+    "CustomPaint circular dial feels tactile and well-balanced, with tick marks or arc clearly reflecting the 16-30°C range.",
+    "Each room persists its own independent temperature and mode when switching between Living Room, Bedroom, and Office.",
+    "Mode chips visibly shift dial accent color and status text, and the °C/°F toggle accurately converts displayed values."
+  ]
+}

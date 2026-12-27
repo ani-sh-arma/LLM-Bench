@@ -1,0 +1,67 @@
+{
+  "id": "web-11-loan-amortizer",
+  "category": "web",
+  "initial_checks": [
+    {
+      "name": "default_loan_inputs_visible",
+      "type": "text_all",
+      "patterns": ["420,000", "336,000", "6.5"]
+    },
+    {
+      "name": "default_monthly_payment",
+      "type": "text_any",
+      "patterns": ["2,124", "2,123.75", "2,123", "2124"]
+    },
+    {
+      "name": "amortization_chart_present",
+      "type": "has_graphics",
+      "count": 1
+    },
+    {
+      "name": "interactive_controls",
+      "type": "min_controls",
+      "count": 5
+    }
+  ],
+  "logic_probes": [
+    {
+      "name": "extra_payment_slider_recalculates",
+      "action": {
+        "type": "adjust_slider",
+        "index": 0,
+        "fraction": 0.85
+      },
+      "expect": {
+        "type": "text_changed"
+      }
+    },
+    {
+      "name": "max_extra_payment_shows_savings",
+      "reset": true,
+      "action": {
+        "type": "adjust_slider",
+        "index": 0,
+        "fraction": 1.0
+      },
+      "expect": {
+        "type": "text_any",
+        "patterns": ["259,", "258,", "260,", "198", "16.5", "16 yr", "16 year", "saved", "Saved"]
+      }
+    },
+    {
+      "name": "expand_yearly_amortization_table",
+      "action": {
+        "type": "click_text",
+        "patterns": ["Amortization", "Schedule", "Yearly", "Year-by-Year", "Show Table", "Expand"]
+      },
+      "expect": {
+        "type": "text_changed"
+      }
+    }
+  ],
+  "human_rubric_focus": [
+    "Verify the amortization math accurately computes ~$2,124/mo P&I, ~$428,549 baseline interest, and exact interest/months saved as the extra payment slider moves.",
+    "Check that the inline SVG chart cleanly distinguishes remaining principal vs. cumulative interest and compares baseline against accelerated payoff without overlapping labels.",
+    "Judge the readability of the expandable yearly amortization table and input hierarchy across desktop and mobile widths."
+  ]
+}

@@ -1,0 +1,67 @@
+{
+  "id": "web-20-hospital-triage",
+  "category": "web",
+  "initial_checks": [
+    {
+      "name": "patients_and_acuity_levels",
+      "type": "text_all",
+      "patterns": ["Elena Vance", "David Kim", "Grace Liu", "Critical", "Urgent"]
+    },
+    {
+      "name": "default_bed_occupancy_kpi",
+      "type": "text_any",
+      "patterns": ["5/8", "5 / 8", "3 free", "3 Free", "3 available", "3 Available"]
+    },
+    {
+      "name": "beds_and_assign_action",
+      "type": "text_all",
+      "patterns": ["Assign Bed", "Bed 1", "Bed 6"]
+    },
+    {
+      "name": "interactive_controls",
+      "type": "min_controls",
+      "count": 8
+    }
+  ],
+  "logic_probes": [
+    {
+      "name": "assign_bed_updates_occupancy",
+      "action": {
+        "type": "click_text",
+        "patterns": ["Assign Bed"]
+      },
+      "expect": {
+        "type": "text_any",
+        "patterns": ["6/8", "6 / 8", "2 free", "2 Free", "2 available", "2 Available"]
+      }
+    },
+    {
+      "name": "acuity_filter_isolates_critical",
+      "reset": true,
+      "action": {
+        "type": "click_text",
+        "patterns": ["Critical"]
+      },
+      "expect": {
+        "type": "text_absent",
+        "patterns": ["Grace Liu", "Amara Okafor"]
+      }
+    },
+    {
+      "name": "all_filter_restores_roster",
+      "action": {
+        "type": "click_text",
+        "patterns": ["All"]
+      },
+      "expect": {
+        "type": "text_all",
+        "patterns": ["Elena Vance", "Grace Liu"]
+      }
+    }
+  ],
+  "human_rubric_focus": [
+    "Verify Assign Bed atomically moves a waiting patient into a free bed (Bed 6–8), updates the occupied/free KPIs, and prevents assigning when all 8 beds are full.",
+    "Check ESI acuity hierarchy: Critical (1) through Non-Urgent (5) should be instantly scannable without relying solely on color, keeping vitals and wait times legible.",
+    "Judge information density and calm clinical visual polish across both the bed board grid and the patient triage queue."
+  ]
+}

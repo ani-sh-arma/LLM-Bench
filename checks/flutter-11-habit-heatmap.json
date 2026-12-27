@@ -1,0 +1,69 @@
+{
+  "id": "flutter-11-habit-heatmap",
+  "category": "flutter",
+  "initial_checks": [
+    {
+      "name": "seeded_habits_present",
+      "type": "text_all",
+      "patterns": ["Read 20m", "Run 5k", "Stretch", "No Sugar"]
+    },
+    {
+      "name": "today_progress_summary",
+      "type": "text_any",
+      "patterns": ["2/4", "2 / 4", "2 of 4", "50%"]
+    },
+    {
+      "name": "completion_rates_visible",
+      "type": "text_any",
+      "patterns": ["22/28", "16/28", "24/28", "18/28"]
+    },
+    {
+      "name": "interactive_controls",
+      "type": "min_controls",
+      "count": 5
+    }
+  ],
+  "logic_probes": [
+    {
+      "name": "check_off_run_habit",
+      "action": {
+        "type": "toggle_control",
+        "patterns": ["Run 5k"]
+      },
+      "expect": {
+        "type": "text_any",
+        "patterns": ["3/4", "3 / 4", "3 of 4", "75%", "17/28", "17"]
+      }
+    },
+    {
+      "name": "open_add_habit_form",
+      "action": {
+        "type": "click_text",
+        "patterns": ["Add Habit", "New Habit"]
+      },
+      "expect": {
+        "type": "text_any",
+        "patterns": ["Name", "Habit", "Title", "Add", "Save", "Create"]
+      }
+    },
+    {
+      "name": "create_new_habit",
+      "action": {
+        "type": "fill_and_submit",
+        "match": "habit",
+        "index": 0,
+        "value": "Meditate 10m",
+        "submit_patterns": ["Save", "Add", "Create"]
+      },
+      "expect": {
+        "type": "text_any",
+        "patterns": ["Meditate 10m"]
+      }
+    }
+  ],
+  "human_rubric_focus": [
+    "28-day heatmap tiles are dense yet crisp with clear intensity steps, deterministic history, and no overflow on narrow phones.",
+    "Toggling today's check state immediately updates the today summary, streak count, 28-day completion count, and the final tile of the heatmap.",
+    "Add Habit flow cleanly appends a new zero-streak habit with an empty 28-day grid."
+  ]
+}

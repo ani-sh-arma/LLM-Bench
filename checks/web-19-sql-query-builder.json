@@ -1,0 +1,67 @@
+{
+  "id": "web-19-sql-query-builder",
+  "category": "web",
+  "initial_checks": [
+    {
+      "name": "orders_rows_preloaded",
+      "type": "text_all",
+      "patterns": ["ORD-1041", "Maya Lin", "Lucas Meyer", "ORD-1052"]
+    },
+    {
+      "name": "default_row_and_revenue_stats",
+      "type": "text_all",
+      "patterns": ["12", "5,780"]
+    },
+    {
+      "name": "default_avg_order_and_sql",
+      "type": "text_any",
+      "patterns": ["481.67", "482", "SELECT"]
+    },
+    {
+      "name": "interactive_controls",
+      "type": "min_controls",
+      "count": 5
+    }
+  ],
+  "logic_probes": [
+    {
+      "name": "add_rule_updates_builder",
+      "action": {
+        "type": "click_text",
+        "patterns": ["Add Rule", "+ Rule", "Add Filter", "Add condition", "Add"]
+      },
+      "expect": {
+        "type": "text_changed"
+      }
+    },
+    {
+      "name": "filter_value_updates_sql_and_rows",
+      "action": {
+        "type": "fill_input",
+        "match": "value",
+        "index": 0,
+        "value": "EU"
+      },
+      "expect": {
+        "type": "text_any",
+        "patterns": ["Lucas Meyer", "2,195", "WHERE", "EU"]
+      }
+    },
+    {
+      "name": "toggle_boolean_combinator",
+      "action": {
+        "type": "click_text",
+        "patterns": ["OR", "AND"]
+      },
+      "expect": {
+        "type": "text_any",
+        "patterns": ["OR", "AND", "SELECT"]
+      }
+    }
+  ],
+  "human_rubric_focus": [
+    "Verify the generated SQL preview faithfully reflects active rules and AND/OR combinators, including proper numeric vs. quoted string comparisons.",
+    "Check that Rows, Total Revenue, and Avg Order KPIs recalculate accurately (e.g., 4 EU orders = $2,195 total; 0 matches show $0 without NaN).",
+    "Evaluate visual polish of the rule builder controls, syntax readability of the SQL preview box, and table scannability."
+  ]
+}

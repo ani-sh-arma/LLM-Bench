@@ -1,0 +1,77 @@
+{
+  "id": "flutter-10-cinema-booking",
+  "category": "flutter",
+  "initial_checks": [
+    {
+      "name": "movie_and_showtimes",
+      "type": "text_all",
+      "patterns": ["Dune: Messiah", "4:15 PM", "7:30 PM", "10:00 PM"]
+    },
+    {
+      "name": "seat_tiers_and_prices",
+      "type": "text_any",
+      "patterns": ["Standard", "VIP", "$14", "$20"]
+    },
+    {
+      "name": "screen_curve_graphic",
+      "type": "has_graphics",
+      "count": 1
+    },
+    {
+      "name": "seat_grid_controls",
+      "type": "min_controls",
+      "count": 12
+    }
+  ],
+  "logic_probes": [
+    {
+      "name": "select_standard_seat_b3",
+      "action": {
+        "type": "click_text",
+        "patterns": ["B3"]
+      },
+      "expect": {
+        "type": "text_any",
+        "patterns": ["$14", "14.00", "14"]
+      }
+    },
+    {
+      "name": "select_vip_seat_e5",
+      "action": {
+        "type": "click_text",
+        "patterns": ["E5"]
+      },
+      "expect": {
+        "type": "text_any",
+        "patterns": ["$34", "34.00", "34"]
+      }
+    },
+    {
+      "name": "open_booking_confirmation",
+      "action": {
+        "type": "click_text",
+        "patterns": ["Book Tickets", "Reserve Tickets", "Book Now"]
+      },
+      "expect": {
+        "type": "text_any",
+        "patterns": ["Confirmed", "confirmed", "Booked", "booked", "B3", "E5", "Done"]
+      }
+    },
+    {
+      "name": "switch_showtime",
+      "reset": true,
+      "action": {
+        "type": "click_text",
+        "patterns": ["10:00 PM"]
+      },
+      "expect": {
+        "type": "text_changed"
+      }
+    }
+  ],
+  "human_rubric_focus": [
+    "The 6x8 seat grid stays crisp, tappable, and aligned beneath the CustomPaint curved screen indicator with zero horizontal overflow at 390px.",
+    "Available, Selected, Booked, and VIP states are unmistakably differentiated and match the legend.",
+    "Standard ($14) + VIP ($20) pricing updates live in the booking summary and the confirmation modal accurately echoes showtime, seats, and total."
+  ]
+}

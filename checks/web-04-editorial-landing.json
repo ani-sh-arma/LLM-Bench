@@ -1,0 +1,70 @@
+{
+  "id": "web-04-editorial-landing",
+  "category": "web",
+  "initial_checks": [
+    {
+      "name": "masthead_and_issue",
+      "type": "text_all",
+      "patterns": ["Monolith", "Issue 14", "Adaptive Timber"]
+    },
+    {
+      "name": "essays_present",
+      "type": "text_all",
+      "patterns": ["Cross-Laminated Cantilevers", "Joinery Without Steel", "Reclaimed Cedar"]
+    },
+    {
+      "name": "hero_svg_art",
+      "type": "has_graphics",
+      "count": 1
+    },
+    {
+      "name": "interactive_controls",
+      "type": "min_controls",
+      "count": 5
+    }
+  ],
+  "logic_probes": [
+    {
+      "name": "filter_by_craft_hides_others",
+      "action": {
+        "type": "click_text",
+        "patterns": ["Craft"]
+      },
+      "expect": {
+        "type": "text_absent",
+        "patterns": ["Mid-Rise Timber", "Acoustic Mass"]
+      }
+    },
+    {
+      "name": "bookmark_updates_counter",
+      "reset": true,
+      "action": {
+        "type": "click_text",
+        "patterns": ["Save", "Bookmark"]
+      },
+      "expect": {
+        "type": "text_changed"
+      }
+    },
+    {
+      "name": "newsletter_rejects_invalid_email",
+      "reset": true,
+      "action": {
+        "type": "fill_and_submit",
+        "match": "email",
+        "index": 0,
+        "value": "not-an-email",
+        "submit_patterns": ["Subscribe", "Join", "Sign up"]
+      },
+      "expect": {
+        "type": "text_any",
+        "patterns": ["valid", "invalid", "error", "@", "check your email"]
+      }
+    }
+  ],
+  "human_rubric_focus": [
+    "Custom inline SVG architectural hero looks intentional and distinctive, paired with confident print-inspired typography.",
+    "Tag filtering isolates matching essays cleanly without hiding the hero, and bookmark toggles keep the reading-list counter accurate.",
+    "Newsletter signup validates email format cleanly with tasteful inline error and confirmation states."
+  ]
+}

@@ -1,0 +1,79 @@
+{
+  "id": "flutter-02-stock-watchlist",
+  "category": "flutter",
+  "initial_checks": [
+    {
+      "name": "portfolio_and_timeframes",
+      "type": "text_all",
+      "patterns": ["Meridian", "$48,920.40", "1D", "1W", "1M", "1Y"]
+    },
+    {
+      "name": "watchlist_tickers_loaded",
+      "type": "text_all",
+      "patterns": ["NVDA", "AAPL", "MSFT", "TSLA", "NFLX"]
+    },
+    {
+      "name": "interactive_controls",
+      "type": "min_controls",
+      "count": 8
+    },
+    {
+      "name": "portfolio_chart_graphics",
+      "type": "has_graphics",
+      "count": 1
+    }
+  ],
+  "logic_probes": [
+    {
+      "name": "switch_timeframe_to_1y",
+      "action": {
+        "type": "click_text",
+        "patterns": ["1Y"]
+      },
+      "expect": {
+        "type": "text_changed"
+      }
+    },
+    {
+      "name": "filter_losers_hides_gainers",
+      "reset": true,
+      "action": {
+        "type": "click_text",
+        "patterns": ["Losers"]
+      },
+      "expect": {
+        "type": "text_absent",
+        "patterns": ["NVDA", "AAPL", "MSFT"]
+      }
+    },
+    {
+      "name": "filter_gainers_hides_losers",
+      "reset": true,
+      "action": {
+        "type": "click_text",
+        "patterns": ["Gainers"]
+      },
+      "expect": {
+        "type": "text_absent",
+        "patterns": ["TSLA", "AMZN", "AMD"]
+      }
+    },
+    {
+      "name": "open_ticker_detail_metrics",
+      "reset": true,
+      "action": {
+        "type": "click_text",
+        "patterns": ["NVDA"]
+      },
+      "expect": {
+        "type": "text_all",
+        "patterns": ["Open", "High", "Low"]
+      }
+    }
+  ],
+  "human_rubric_focus": [
+    "CustomPaint area/line chart looks polished and updates both curve shape and gain/loss readout across 1D, 1W, 1M, and 1Y.",
+    "Dense 8-ticker watchlist maintains crisp numeric alignment, clear green/red gain/loss hierarchy, and accurate All/Gainers/Losers filtering.",
+    "Tapping a ticker opens a well-formatted detail sheet (phone) or updates the side detail pane (tablet) with Open/High/Low/Vol/P/E and a working Watchlist toggle."
+  ]
+}

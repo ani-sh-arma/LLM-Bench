@@ -1,0 +1,67 @@
+{
+  "id": "web-01-saas-pricing",
+  "category": "web",
+  "initial_checks": [
+    {
+      "name": "brand_and_plans",
+      "type": "text_all",
+      "patterns": ["Tracebeam", "Starter", "Team", "Enterprise"]
+    },
+    {
+      "name": "default_team_total",
+      "type": "text_any",
+      "patterns": ["245", "$245", "$245.00"]
+    },
+    {
+      "name": "base_pricing_present",
+      "type": "text_all",
+      "patterns": ["49", "Custom"]
+    },
+    {
+      "name": "interactive_controls",
+      "type": "min_controls",
+      "count": 5
+    }
+  ],
+  "logic_probes": [
+    {
+      "name": "annual_discount_math",
+      "action": {
+        "type": "toggle_control",
+        "patterns": ["Annual", "Yearly"]
+      },
+      "expect": {
+        "type": "text_any",
+        "patterns": ["196", "195", "$39.20", "$39/", "39.20/"]
+      }
+    },
+    {
+      "name": "seat_slider_updates_total",
+      "reset": true,
+      "action": {
+        "type": "adjust_slider",
+        "index": 0,
+        "fraction": 0.8
+      },
+      "expect": {
+        "type": "text_changed"
+      }
+    },
+    {
+      "name": "faq_accordion_expands",
+      "reset": true,
+      "action": {
+        "type": "click_text",
+        "patterns": ["change seats", "trace limit", "free trial", "annual invoicing"]
+      },
+      "expect": {
+        "type": "text_changed"
+      }
+    }
+  ],
+  "human_rubric_focus": [
+    "Team plan stands out as recommended and clearly shows both per-seat rate and total for the selected seat count.",
+    "Monthly/Annual toggle applies the 20% discount accurately and consistently alongside live seat slider/stepper changes.",
+    "Feature comparison table stays scannable on mobile without broken alignment, and FAQ items expand smoothly."
+  ]
+}

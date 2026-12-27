@@ -1,0 +1,76 @@
+{
+  "id": "web-25-keyboard-shortcuts",
+  "category": "web",
+  "initial_checks": [
+    {
+      "name": "brand_and_categories",
+      "type": "text_all",
+      "patterns": ["KeyDeck", "Navigation", "Editing", "Git", "View"]
+    },
+    {
+      "name": "preloaded_actions",
+      "type": "text_all",
+      "patterns": ["Quick Open", "Command Palette", "Toggle Terminal", "Zen Mode"]
+    },
+    {
+      "name": "interactive_controls",
+      "type": "min_controls",
+      "count": 7
+    }
+  ],
+  "logic_probes": [
+    {
+      "name": "filter_git_category",
+      "action": {
+        "type": "click_text",
+        "patterns": ["Git"]
+      },
+      "expect": {
+        "type": "text_all",
+        "patterns": ["Source Control", "Stage Changes"]
+      }
+    },
+    {
+      "name": "search_filters_by_action_name",
+      "reset": true,
+      "action": {
+        "type": "fill_input",
+        "match": "search",
+        "index": 0,
+        "value": "Zen"
+      },
+      "expect": {
+        "type": "text_all",
+        "patterns": ["Zen Mode"]
+      }
+    },
+    {
+      "name": "high_contrast_theme_toggle",
+      "reset": true,
+      "action": {
+        "type": "click_text",
+        "patterns": ["High Contrast", "Contrast"]
+      },
+      "expect": {
+        "type": "theme_changed"
+      }
+    },
+    {
+      "name": "quiz_mode_displays_score_and_prompt",
+      "reset": true,
+      "action": {
+        "type": "click_text",
+        "patterns": ["Quiz"]
+      },
+      "expect": {
+        "type": "text_any",
+        "patterns": ["Score", "Streak", "Question", "0 /"]
+      }
+    }
+  ],
+  "human_rubric_focus": [
+    "Keycap styling, focus rings, and High-Contrast theme deliver crisp accessibility contrast and fast visual scanning across all 14 shortcuts.",
+    "Live search and category tabs work together cleanly without stale results or layout jumps.",
+    "Quiz mode presents 4 plausible shortcut choices per action with immediate right/wrong feedback and accurate score and streak counters."
+  ]
+}

@@ -1,0 +1,70 @@
+{
+  "id": "web-08-cron-builder",
+  "category": "web",
+  "initial_checks": [
+    {
+      "name": "brand_and_default_expression",
+      "type": "text_all",
+      "patterns": ["CronLab", "*/15"]
+    },
+    {
+      "name": "presets_present",
+      "type": "text_all",
+      "patterns": ["Every 5 min", "Daily 9am", "Monthly 1st"]
+    },
+    {
+      "name": "human_description_present",
+      "type": "text_any",
+      "patterns": ["every 15", "15 min", "15 minutes"]
+    },
+    {
+      "name": "interactive_controls",
+      "type": "min_controls",
+      "count": 5
+    }
+  ],
+  "logic_probes": [
+    {
+      "name": "preset_daily_9am",
+      "action": {
+        "type": "click_text",
+        "patterns": ["Daily 9am"]
+      },
+      "expect": {
+        "type": "text_any",
+        "patterns": ["0 9 * * *", "9:00", "09:00", "every day"]
+      }
+    },
+    {
+      "name": "preset_monthly_1st",
+      "reset": true,
+      "action": {
+        "type": "click_text",
+        "patterns": ["Monthly 1st"]
+      },
+      "expect": {
+        "type": "text_any",
+        "patterns": ["0 0 1 * *", "1st", "first day", "monthly"]
+      }
+    },
+    {
+      "name": "invalid_cron_shows_error",
+      "reset": true,
+      "action": {
+        "type": "fill_input",
+        "match": "cron",
+        "index": 0,
+        "value": "99 99 * * *"
+      },
+      "expect": {
+        "type": "text_any",
+        "patterns": ["invalid", "error", "out of range", "must be", "between"]
+      }
+    }
+  ],
+  "human_rubric_focus": [
+    "Individual 5-field inputs and raw cron string stay synchronized bidirectionally across manual edits and presets.",
+    "Next 5 scheduled run times compute accurately from the current clock for steps, ranges, lists, and weekdays.",
+    "Invalid syntax shows clear field-level validation errors without crashing or leaving stale run times behind."
+  ]
+}

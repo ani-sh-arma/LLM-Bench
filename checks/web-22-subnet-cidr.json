@@ -1,0 +1,84 @@
+{
+  "id": "web-22-subnet-cidr",
+  "category": "web",
+  "initial_checks": [
+    {
+      "name": "default_24_calculations",
+      "type": "text_all",
+      "patterns": ["192.168.10.0", "192.168.10.255", "255.255.255.0", "254"]
+    },
+    {
+      "name": "brand_and_split_action",
+      "type": "text_all",
+      "patterns": ["NetSlice", "Split"]
+    },
+    {
+      "name": "network_host_bit_labels",
+      "type": "text_all",
+      "patterns": ["Network", "Host"]
+    },
+    {
+      "name": "interactive_controls",
+      "type": "min_controls",
+      "count": 3
+    }
+  ],
+  "logic_probes": [
+    {
+      "name": "split_subnet_into_two_25s",
+      "action": {
+        "type": "click_text",
+        "patterns": ["Split Subnet", "Split"]
+      },
+      "expect": {
+        "type": "text_all",
+        "patterns": ["192.168.10.0/25", "192.168.10.128/25"]
+      }
+    },
+    {
+      "name": "edit_ip_recomputes_network_and_broadcast",
+      "reset": true,
+      "action": {
+        "type": "fill_input",
+        "match": "IP",
+        "index": 0,
+        "value": "10.0.5.19"
+      },
+      "expect": {
+        "type": "text_all",
+        "patterns": ["10.0.5.0", "10.0.5.255"]
+      }
+    },
+    {
+      "name": "prefix_slider_updates_subnet",
+      "reset": true,
+      "action": {
+        "type": "adjust_slider",
+        "index": 0,
+        "fraction": 0.85
+      },
+      "expect": {
+        "type": "text_changed"
+      }
+    },
+    {
+      "name": "invalid_ip_shows_validation_message",
+      "reset": true,
+      "action": {
+        "type": "fill_input",
+        "match": "IP",
+        "index": 0,
+        "value": "999.1.2.3"
+      },
+      "expect": {
+        "type": "text_any",
+        "patterns": ["invalid", "valid", "error", "0-255", "0–255", "octet"]
+      }
+    }
+  ],
+  "human_rubric_focus": [
+    "Subnet math (network, broadcast, mask, usable hosts, and /31 or /32 edge cases) updates accurately with tabular monospace readability.",
+    "32-bit binary network/host bar clearly distinguishes bit boundaries and stays aligned as the CIDR slider moves from /8 to /32.",
+    "Split Subnet produces accurate child blocks (192.168.10.0/25 and 192.168.10.128/25) with clear host ranges and counts."
+  ]
+}

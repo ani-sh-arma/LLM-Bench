@@ -1,0 +1,69 @@
+{
+  "id": "web-13-json-diff-viewer",
+  "category": "web",
+  "initial_checks": [
+    {
+      "name": "config_labels_and_service",
+      "type": "text_all",
+      "patterns": ["Staging", "Production", "checkout-api"]
+    },
+    {
+      "name": "diff_keys_present",
+      "type": "text_all",
+      "patterns": ["region", "fraudGuard", "debug", "2.4.1"]
+    },
+    {
+      "name": "summary_counters_present",
+      "type": "text_all",
+      "patterns": ["Added", "Removed", "Changed"]
+    },
+    {
+      "name": "interactive_controls",
+      "type": "min_controls",
+      "count": 4
+    }
+  ],
+  "logic_probes": [
+    {
+      "name": "changes_only_hides_unchanged",
+      "action": {
+        "type": "toggle_control",
+        "patterns": ["Changes Only", "Changes only", "Only Changes"]
+      },
+      "expect": {
+        "type": "text_absent",
+        "patterns": ["retryQueue", "poolSize"]
+      }
+    },
+    {
+      "name": "all_keys_restores_unchanged",
+      "action": {
+        "type": "click_text",
+        "patterns": ["All Keys", "All keys", "Show All"]
+      },
+      "expect": {
+        "type": "text_any",
+        "patterns": ["timeoutMs", "poolSize", "retryQueue"]
+      }
+    },
+    {
+      "name": "bad_json_shows_parse_error",
+      "reset": true,
+      "action": {
+        "type": "fill_input",
+        "match": "staging",
+        "index": 0,
+        "value": "{bad json"
+      },
+      "expect": {
+        "type": "text_any",
+        "patterns": ["error", "Error", "invalid", "Invalid", "parse", "Parse"]
+      }
+    }
+  ],
+  "human_rubric_focus": [
+    "Verify the recursive diff correctly identifies 2 added (region, features.fraudGuard), 1 removed (debug), and 2 changed (version, database.host) keys without flattening errors.",
+    "Check that the diff view distinguishes added, removed, modified, and unchanged rows with clear color coding that works alongside text indicators (+/-/Δ).",
+    "Test editing either JSON textarea live, including malformed JSON recovery, and judge overall developer-tool ergonomics and density."
+  ]
+}

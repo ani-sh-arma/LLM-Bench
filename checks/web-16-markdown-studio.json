@@ -1,0 +1,68 @@
+{
+  "id": "web-16-markdown-studio",
+  "category": "web",
+  "initial_checks": [
+    {
+      "name": "preloaded_rfc_note",
+      "type": "text_all",
+      "patterns": ["Cache Invalidation", "RFC"]
+    },
+    {
+      "name": "formatting_toolbar_buttons",
+      "type": "text_all",
+      "patterns": ["Bold", "Heading", "Code", "Task"]
+    },
+    {
+      "name": "view_mode_switches",
+      "type": "text_all",
+      "patterns": ["Split", "Write", "Preview"]
+    },
+    {
+      "name": "interactive_controls",
+      "type": "min_controls",
+      "count": 7
+    }
+  ],
+  "logic_probes": [
+    {
+      "name": "task_toolbar_inserts_syntax",
+      "action": {
+        "type": "click_text",
+        "patterns": ["Task"]
+      },
+      "expect": {
+        "type": "text_changed"
+      }
+    },
+    {
+      "name": "typing_markdown_updates_preview",
+      "reset": true,
+      "action": {
+        "type": "fill_input",
+        "match": "markdown",
+        "index": 0,
+        "value": "# RocketLaunch\n\nSome **fresh** words here."
+      },
+      "expect": {
+        "type": "text_all",
+        "patterns": ["RocketLaunch", "fresh"]
+      }
+    },
+    {
+      "name": "preview_mode_switches_layout",
+      "action": {
+        "type": "click_text",
+        "patterns": ["Preview"]
+      },
+      "expect": {
+        "type": "text_any",
+        "patterns": ["RocketLaunch", "Cache"]
+      }
+    }
+  ],
+  "human_rubric_focus": [
+    "Verify the vanilla Markdown parser renders headings, bold, inline/fenced code, lists, and checkboxes accurately while escaping raw HTML tags safely.",
+    "Check that toolbar buttons insert syntax at the cursor or wrap selections and immediately update word, character, and reading-time counters.",
+    "Evaluate the typographic polish of the rendered preview pane and smoothness of switching between Split, Write, and Preview modes."
+  ]
+}

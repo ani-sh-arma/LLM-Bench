@@ -1,0 +1,70 @@
+{
+  "id": "web-03-checkout-stepper",
+  "category": "web",
+  "initial_checks": [
+    {
+      "name": "brand_and_cart_items",
+      "type": "text_all",
+      "patterns": ["Kiln & Grain", "Ethiopia Yirgacheffe", "Colombia Huila", "Espresso Blend"]
+    },
+    {
+      "name": "initial_subtotal",
+      "type": "text_any",
+      "patterns": ["72.00", "$72", "$72.00"]
+    },
+    {
+      "name": "initial_tax_and_total",
+      "type": "text_any",
+      "patterns": ["77.76", "5.76"]
+    },
+    {
+      "name": "interactive_controls",
+      "type": "min_controls",
+      "count": 5
+    }
+  ],
+  "logic_probes": [
+    {
+      "name": "promo_roast10_applies_discount",
+      "action": {
+        "type": "fill_and_submit",
+        "match": "promo",
+        "index": 0,
+        "value": "ROAST10",
+        "submit_patterns": ["Apply", "Redeem", "Add"]
+      },
+      "expect": {
+        "type": "text_any",
+        "patterns": ["64.80", "7.20", "69.98", "69.99"]
+      }
+    },
+    {
+      "name": "step1_validation_blocks_empty_continue",
+      "reset": true,
+      "action": {
+        "type": "click_text",
+        "patterns": ["Continue", "Next", "Proceed"]
+      },
+      "expect": {
+        "type": "text_any",
+        "patterns": ["required", "please enter", "invalid", "valid email", "must enter", "fill in"]
+      }
+    },
+    {
+      "name": "quantity_button_updates_total",
+      "reset": true,
+      "action": {
+        "type": "click_text",
+        "patterns": ["+"]
+      },
+      "expect": {
+        "type": "text_changed"
+      }
+    }
+  ],
+  "human_rubric_focus": [
+    "Subtotal ($72.00), 8% tax ($5.76), total ($77.76), and ROAST10 math ($64.80 discounted, $5.18 tax, $69.98 total) are exact.",
+    "Step 1 prevents advancing without required name/email/address fields and surfaces clear inline validation messages.",
+    "Quantity controls and step progression (Shipping -> Payment -> Review) feel cohesive and responsive on mobile."
+  ]
+}

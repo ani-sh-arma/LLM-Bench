@@ -1,0 +1,68 @@
+{
+  "id": "flutter-25-invoice-builder",
+  "category": "flutter",
+  "initial_checks": [
+    {
+      "name": "shows_client_and_invoice_number",
+      "type": "text_all",
+      "patterns": ["Northstar Studio", "INV-2026-041"]
+    },
+    {
+      "name": "shows_prefilled_line_items",
+      "type": "text_all",
+      "patterns": ["UI Architecture", "Flutter Prototype", "Design QA"]
+    },
+    {
+      "name": "shows_initial_invoice_totals",
+      "type": "text_any",
+      "patterns": ["2,340", "2340", "2,574", "2574"]
+    },
+    {
+      "name": "has_edit_and_preview_toggle",
+      "type": "text_all",
+      "patterns": ["Edit", "Preview"]
+    }
+  ],
+  "logic_probes": [
+    {
+      "name": "update_tax_rate_recalculates_totals",
+      "action": {
+        "type": "fill_input",
+        "match": "tax",
+        "index": 0,
+        "value": "20"
+      },
+      "expect": {
+        "type": "text_any",
+        "patterns": ["468", "2,808", "2808"]
+      }
+    },
+    {
+      "name": "switch_to_preview_renders_invoice",
+      "action": {
+        "type": "click_text",
+        "patterns": ["Preview"]
+      },
+      "expect": {
+        "type": "text_all",
+        "patterns": ["Northstar Studio", "INV-2026-041", "UI Architecture"]
+      }
+    },
+    {
+      "name": "add_line_item_updates_editor",
+      "reset": true,
+      "action": {
+        "type": "click_text",
+        "patterns": ["Add Line Item", "Add Item", "+ Add"]
+      },
+      "expect": {
+        "type": "text_changed"
+      }
+    }
+  ],
+  "human_rubric_focus": [
+    "Edit mode keeps line-item fields, delete buttons, and the tax % input well-spaced and easy to manipulate without keyboard or layout overflow.",
+    "Preview mode removes all editing chrome and reads like a crisp, client-ready invoice with properly aligned currency columns.",
+    "Subtotal, tax amount, and grand total update accurately and instantaneously when tax %, hours, rate, or line items change."
+  ]
+}

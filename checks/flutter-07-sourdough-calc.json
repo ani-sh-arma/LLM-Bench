@@ -1,0 +1,80 @@
+{
+  "id": "flutter-07-sourdough-calc",
+  "category": "flutter",
+  "initial_checks": [
+    {
+      "name": "default_formula_weights",
+      "type": "text_all",
+      "patterns": ["500", "375", "100", "10", "985"]
+    },
+    {
+      "name": "default_hydration_and_style",
+      "type": "text_any",
+      "patterns": ["75%", "75 %", "Open Crumb"]
+    },
+    {
+      "name": "hydration_gauge_graphic",
+      "type": "has_graphics",
+      "count": 1
+    },
+    {
+      "name": "interactive_controls",
+      "type": "min_controls",
+      "count": 4
+    }
+  ],
+  "logic_probes": [
+    {
+      "name": "slider_max_hydration_ciabatta",
+      "action": {
+        "type": "adjust_slider",
+        "index": 0,
+        "fraction": 1.0
+      },
+      "expect": {
+        "type": "text_any",
+        "patterns": ["90%", "90 %", "450", "Ciabatta"]
+      }
+    },
+    {
+      "name": "slider_min_hydration_stiff",
+      "action": {
+        "type": "adjust_slider",
+        "index": 0,
+        "fraction": 0.0
+      },
+      "expect": {
+        "type": "text_any",
+        "patterns": ["60%", "60 %", "300", "Stiff"]
+      }
+    },
+    {
+      "name": "scale_two_loaves",
+      "reset": true,
+      "action": {
+        "type": "click_text",
+        "patterns": ["2 Loaves", "2 loaves", "2x"]
+      },
+      "expect": {
+        "type": "text_any",
+        "patterns": ["1,000", "1000", "1,970", "1970", "750"]
+      }
+    },
+    {
+      "name": "scale_three_loaves",
+      "action": {
+        "type": "click_text",
+        "patterns": ["3 Loaves", "3 loaves", "3x"]
+      },
+      "expect": {
+        "type": "text_any",
+        "patterns": ["1,500", "1500", "2,955", "2955", "1,125", "1125"]
+      }
+    }
+  ],
+  "human_rubric_focus": [
+    "Baker's math stays exact across hydration slider changes and loaf scaling (total dough equals flour + water + starter + salt).",
+    "CustomPaint hydration gauge looks intentional, cleanly labeled, and transitions dough style smoothly across Stiff, Classic, Open Crumb, and Ciabatta.",
+    "Ingredient weights and percentages are effortless to scan side-by-side on both phone and tablet."
+  ]
+}

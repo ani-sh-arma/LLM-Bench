@@ -1,0 +1,66 @@
+{
+  "id": "web-12-color-contrast-lab",
+  "category": "web",
+  "initial_checks": [
+    {
+      "name": "default_hex_pair_visible",
+      "type": "text_all",
+      "patterns": ["1E293B", "F8FAFC"]
+    },
+    {
+      "name": "default_contrast_ratio",
+      "type": "text_any",
+      "patterns": ["13.98", "14.0", "13.9", "14:1"]
+    },
+    {
+      "name": "wcag_badges_visible",
+      "type": "text_all",
+      "patterns": ["AA", "AAA", "Pass"]
+    },
+    {
+      "name": "interactive_controls",
+      "type": "min_controls",
+      "count": 6
+    }
+  ],
+  "logic_probes": [
+    {
+      "name": "low_contrast_preset_fails",
+      "action": {
+        "type": "click_text",
+        "patterns": ["Muted Gray", "94A3B8"]
+      },
+      "expect": {
+        "type": "text_any",
+        "patterns": ["2.56", "2.55", "2.6", "Fail"]
+      }
+    },
+    {
+      "name": "swap_colors_updates_preview",
+      "reset": true,
+      "action": {
+        "type": "click_text",
+        "patterns": ["Swap Colors", "Swap"]
+      },
+      "expect": {
+        "type": "text_changed"
+      }
+    },
+    {
+      "name": "teal_preset_recomputes_ratio",
+      "action": {
+        "type": "click_text",
+        "patterns": ["Teal on Mint", "Teal", "0F766E"]
+      },
+      "expect": {
+        "type": "text_any",
+        "patterns": ["5.25", "5.2", "5.3", "0F766E"]
+      }
+    }
+  ],
+  "human_rubric_focus": [
+    "Verify WCAG 2.1 relative luminance and contrast ratios are exact (e.g., 13.98:1 for #1E293B/#F8FAFC, 2.56:1 for #94A3B8/#FFFFFF) and Pass/Fail badges match AA/AAA thresholds.",
+    "Check that hex inputs stay in sync with native color pickers, the Swap button flips both colors cleanly, and the live text preview updates immediately.",
+    "Evaluate whether the 5-step lightness ramp displays legible contrast ratios on each swatch and responds usefully to clicks."
+  ]
+}

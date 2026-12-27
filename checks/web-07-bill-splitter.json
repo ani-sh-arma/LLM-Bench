@@ -1,0 +1,67 @@
+{
+  "id": "web-07-bill-splitter",
+  "category": "web",
+  "initial_checks": [
+    {
+      "name": "friends_and_dishes",
+      "type": "text_all",
+      "patterns": ["TabSplit", "Maya", "Dev", "Lin", "Sam", "Truffle Fries", "Tiramisu"]
+    },
+    {
+      "name": "initial_subtotal",
+      "type": "text_any",
+      "patterns": ["116.00", "$116", "$116.00"]
+    },
+    {
+      "name": "initial_grand_total_and_shares",
+      "type": "text_any",
+      "patterns": ["146.74", "34.79", "51.23", "39.85", "20.87"]
+    },
+    {
+      "name": "interactive_controls",
+      "type": "min_controls",
+      "count": 5
+    }
+  ],
+  "logic_probes": [
+    {
+      "name": "tip_20_recalculates",
+      "action": {
+        "type": "click_text",
+        "patterns": ["20%"]
+      },
+      "expect": {
+        "type": "text_any",
+        "patterns": ["149.06", "23.20", "35.34", "52.04", "40.48", "21.20"]
+      }
+    },
+    {
+      "name": "tip_15_recalculates",
+      "reset": true,
+      "action": {
+        "type": "click_text",
+        "patterns": ["15%"]
+      },
+      "expect": {
+        "type": "text_any",
+        "patterns": ["143.26", "17.40", "33.96", "50.02", "38.90", "20.38"]
+      }
+    },
+    {
+      "name": "toggle_diner_assignment_updates_totals",
+      "reset": true,
+      "action": {
+        "type": "click_text",
+        "patterns": ["Sam", "Maya"]
+      },
+      "expect": {
+        "type": "text_changed"
+      }
+    }
+  ],
+  "human_rubric_focus": [
+    "Proportional 8.5% tax and tip math matches exact totals at 18% ($146.74), 20% ($149.06), and 15% ($143.26), summing per-person shares cleanly.",
+    "Reassigning diners per dish updates everyone's owed amount live and handles zero-diner dishes without NaN or broken math.",
+    "Per-person breakdown makes it effortless to read who owes what on a phone screen."
+  ]
+}

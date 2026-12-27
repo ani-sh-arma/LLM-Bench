@@ -1,0 +1,70 @@
+{
+  "id": "flutter-09-expense-splitter",
+  "category": "flutter",
+  "initial_checks": [
+    {
+      "name": "friends_present",
+      "type": "text_all",
+      "patterns": ["Aarav", "Bea", "Carlos", "Dana"]
+    },
+    {
+      "name": "seeded_expenses_present",
+      "type": "text_all",
+      "patterns": ["Hotel", "Dinner", "Train Tickets", "Museum Passes"]
+    },
+    {
+      "name": "computed_totals_visible",
+      "type": "text_any",
+      "patterns": ["520", "174", "130"]
+    },
+    {
+      "name": "interactive_controls",
+      "type": "min_controls",
+      "count": 3
+    }
+  ],
+  "logic_probes": [
+    {
+      "name": "open_add_expense_form",
+      "action": {
+        "type": "click_text",
+        "patterns": ["Add Expense"]
+      },
+      "expect": {
+        "type": "text_any",
+        "patterns": ["Amount", "Paid by", "Description", "Title", "Save"]
+      }
+    },
+    {
+      "name": "enter_expense_title",
+      "action": {
+        "type": "fill_input",
+        "match": "title",
+        "index": 0,
+        "value": "Airport Taxi"
+      },
+      "expect": {
+        "type": "text_any",
+        "patterns": ["Airport Taxi"]
+      }
+    },
+    {
+      "name": "submit_new_expense",
+      "action": {
+        "type": "fill_and_submit",
+        "match": "amount",
+        "index": 0,
+        "value": "80",
+        "submit_patterns": ["Save", "Add", "Split"]
+      },
+      "expect": {
+        "type": "text_changed"
+      }
+    }
+  ],
+  "human_rubric_focus": [
+    "Initial math is exact: $520 total, $130 per person, net balances Aarav +$174, Bea -$34, Carlos -$10, Dana -$130, and simplified settlements.",
+    "Positive vs negative balances are visually scannable at a glance without cluttering the ledger.",
+    "Add Expense sheet/form validates cleanly and recalculates balances, totals, and settlements live upon saving."
+  ]
+}

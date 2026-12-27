@@ -1,0 +1,84 @@
+{
+  "id": "flutter-08-pomodoro-tasks",
+  "category": "flutter",
+  "initial_checks": [
+    {
+      "name": "default_focus_timer",
+      "type": "text_any",
+      "patterns": ["25:00"]
+    },
+    {
+      "name": "mode_buttons_present",
+      "type": "text_all",
+      "patterns": ["Focus", "Short Break", "Long Break"]
+    },
+    {
+      "name": "seeded_tasks_present",
+      "type": "text_all",
+      "patterns": [
+        "Draft API schema notes",
+        "Refactor checkout reducer",
+        "Prep sprint demo slides"
+      ]
+    },
+    {
+      "name": "timer_ring_graphic",
+      "type": "has_graphics",
+      "count": 1
+    }
+  ],
+  "logic_probes": [
+    {
+      "name": "switch_short_break",
+      "action": {
+        "type": "click_text",
+        "patterns": ["Short Break"]
+      },
+      "expect": {
+        "type": "text_any",
+        "patterns": ["05:00", "5:00"]
+      }
+    },
+    {
+      "name": "switch_long_break",
+      "action": {
+        "type": "click_text",
+        "patterns": ["Long Break"]
+      },
+      "expect": {
+        "type": "text_any",
+        "patterns": ["15:00"]
+      }
+    },
+    {
+      "name": "toggle_task_completion",
+      "action": {
+        "type": "toggle_control",
+        "patterns": ["Refactor checkout reducer"]
+      },
+      "expect": {
+        "type": "text_any",
+        "patterns": ["3/5", "3 / 5", "3 of 5", "60%"]
+      }
+    },
+    {
+      "name": "add_new_task",
+      "action": {
+        "type": "fill_and_submit",
+        "match": "task",
+        "index": 0,
+        "value": "Audit analytics events",
+        "submit_patterns": ["Add", "Save", "Create"]
+      },
+      "expect": {
+        "type": "text_any",
+        "patterns": ["Audit analytics events"]
+      }
+    }
+  ],
+  "human_rubric_focus": [
+    "Timer ring sits idle and crisp on initial load with zero background Timer.periodic running until Start is pressed.",
+    "Mode switching updates both the formatted countdown readout and ring styling cleanly with clear Start/Pause and Reset controls.",
+    "Task queue completion counter updates accurately when toggling items, and adding a new task integrates cleanly without cramped inputs."
+  ]
+}
