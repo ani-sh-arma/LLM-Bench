@@ -1,6 +1,6 @@
 # How to Run the Open-Weight UI Benchmark
 
-A practical, step-by-step runbook for benchmarking open-weight models (**DeepSeek**, **Kimi**, **Qwen**, **OpenRouter**, and local **Ollama**) **one model at a time** across all 12 UI scenarios (6 responsive Web pages + 6 Flutter Material 3 screens).
+A practical, step-by-step runbook for benchmarking open-weight models (**DeepSeek**, **Kimi**, **Qwen**, **OpenRouter**, and local **Ollama**) **one model at a time** across **50 unique natural-language UI + logic scenarios** (25 Web HTML/CSS/JS + 25 Flutter Material 3), with automated **0–100 Build/UI/Logic scoring** and blind human review.
 
 ---
 
@@ -55,11 +55,13 @@ Edit `.env` and fill in only the key(s) you plan to use (never commit `.env`):
 
 > **Tip:** Exact model snapshot IDs change frequently. Update the `"model"` field in `config/models.json` anytime a provider releases a newer snapshot (e.g., a newer Qwen, Kimi, or DeepSeek checkpoint).
 
-To list the profiles available in your config and the 12 benchmark prompts:
+To list the profiles available in your config and all 50 benchmark prompts (with probe counts):
 
 ```bash
 python3 bench.py list-models
 python3 bench.py list-prompts
+python3 bench.py list-prompts --category web
+python3 bench.py list-prompts --skill calculator-logic
 ```
 
 ---
@@ -79,7 +81,7 @@ python3 bench.py doctor --ping deepseek-chat
 python3 bench.py run deepseek-chat --dry-run
 ```
 
-If `doctor --ping` succeeds and `--dry-run` lists all 12 prompts, you are ready to benchmark.
+If `doctor --ping` succeeds and `--dry-run` lists all 50 prompts, you are ready to benchmark.
 
 ---
 
@@ -93,25 +95,29 @@ python3 bench.py run deepseek-chat
 
 ### What happens automatically
 
-1. **Sequential API generation (12 prompts)** — calls the model one prompt at a time with SSE streaming (`stream: true`) so long reasoning runs stay alive, and separates `<think>...</think>` tags or `reasoning_content` into `reasoning.md` while extracting the clean HTML or Dart artifact.
-2. **Playwright Web rendering** — opens each of the 6 HTML pages offline at desktop and mobile viewports, records console/page/overflow/image checks, and captures screenshots.
-3. **Flutter analysis & golden rendering** — runs `flutter analyze` and renders each of the 6 `BenchApp` screens at phone (`390×844` @ `3.0x`) and tablet (`1024×768` @ `2.0x`) resolutions.
-4. **Summary & blind bundle** — updates `results/summary.md`, `results/summary.json`, `results/blind-map.json`, `results/review-data.json`, and anonymous `results/blind-assets/`.
+1. **Sequential API generation (50 natural prompts)** — calls the model one prompt at a time with SSE streaming (`stream: true`) so long reasoning runs stay alive, and separates `<think>...</think>` tags or `reasoning_content` into `reasoning.md` while extracting the clean HTML or Dart artifact.
+2. **Playwright Web rendering & logic probes** — opens each of the 25 HTML pages offline at desktop (`1440×900`) and mobile (`390×844`) viewports, runs initial UI checks + interactive logic probes from `checks/<id>.json`, and computes a **0–100 automated score** (`Build 20 + UI 30 + Logic 50`).
+3. **Flutter analysis, golden rendering & WidgetTester probes** — runs `flutter analyze`, renders each of the 25 `BenchApp` screens at phone (`390×844` @ `2.0x`) and tablet (`1024×768` @ `2.0x`) resolutions with real `Roboto`/`MaterialIcons`/`CupertinoIcons` fonts, executes interactive `WidgetTester` logic probes from `checks/<id>.json`, and computes the **0–100 automated score**.
+4. **Summary & blind bundle** — updates `results/summary.md` (with 0–100 leaderboard + skill breakdown), `results/summary.json`, `results/blind-map.json`, `results/review-data.json`, and anonymous `results/blind-assets/`.
 
 ### Useful flags
 
 ```bash
-# Run only Web or only Flutter prompts
+# Run only Web (25) or only Flutter (25) prompts
 python3 bench.py run deepseek-chat --category web
 python3 bench.py run deepseek-chat --category flutter
 
-# Run a specific comma-separated subset (great for quick smoke tests)
-python3 bench.py run deepseek-chat --prompts web-01-saas-pricing,flutter-01-digital-wallet
+# Run a single skill category or quick N-prompt smoke batch
+python3 bench.py run deepseek-chat --skill calculator-logic
+python3 bench.py run deepseek-chat --limit 10
+
+# Run a specific comma-separated subset
+python3 bench.py run deepseek-chat --prompts web-01-saas-pricing,flutter-07-sourdough-calc
 
 # Add extra breathing room between calls for strict rate limits (default: 1.5s)
 python3 bench.py run deepseek-chat --delay 4.0
 
-# Raise per-request timeout for slow reasoning models (default: 240s)
+# Raise per-request timeout for slow reasoning models (default: 300s)
 python3 bench.py run deepseek-reasoner --timeout 360
 
 # Disable SSE streaming if a proxy or gateway rejects streamed responses
