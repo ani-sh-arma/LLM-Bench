@@ -1,6 +1,6 @@
 ---
 id: flutter-05-adaptive-notes
-title: Folio Adaptive Master-Detail Notes Workspace
+title: Folio Adaptive Notes Workspace
 category: flutter
 skill: responsive-adaptive
 difficulty: hard
@@ -8,32 +8,16 @@ expected_file: main.dart
 code_lang: dart
 ---
 
-Build an adaptive master-detail notes workspace in Flutter for **Folio** that genuinely restructures its navigation and panes between compact phone and wide tablet viewports. Populate with realistic notes and writing content (no lorem ipsum).
+Build **Folio**, an adaptive notes workspace in Flutter that genuinely switches layout between phone (list screen pushing to an editor screen) and tablet (persistent split pane with the note list on the left and live editor on the right).
 
-### Visual & Layout Requirements
-- **Adaptive Breakpoint (`< 720dp` vs `>= 720dp`)**: Use `LayoutBuilder` or `MediaQuery.sizeOf(context)` to switch layouts cleanly:
-  - **Phone (`< 720dp`)**: Display the notes list screen with a live search bar, horizontal folder filter chips (`All`, `Work`, `Personal`, `Ideas`), `Pinned` and `All Notes` sections, and a `FloatingActionButton` to create a new note. Tapping a note navigates (`Navigator.push`) to a dedicated full-screen note editor with a back button.
-  - **Tablet (`>= 720dp`)**: Display a persistent 3-pane (or 2-pane + rail) workspace: a compact `NavigationRail` or folder sidebar (`All`, `Work`, `Personal`, `Ideas`), a scrollable middle notes list pane with search and `New Note` button, and a right-hand live editor pane showing the selected note side-by-side.
-- **Pre-Populated Content (6+ Notes)**: Include at least 6 realistic notes across `Work`, `Personal`, and `Ideas` (e.g., Q3 architecture notes, Tokyo itinerary, weekend sourdough ratios, product launch checklist, book highlights, podcast outline).
-- **Note List Cards**: Each item displays title, 2-line preview snippet, updated timestamp, colored folder tag dot, and a pin status icon/toggle.
-- **Interactive Capabilities**:
-  - Live search filtering matching title and body text, combined with active folder filtering.
-  - Pin/unpin toggle that immediately moves notes between the `Pinned` and `Other` sections.
-  - Create a new note (assigns to active folder or `Personal`, opens/focuses it for editing).
-  - Live editing of the active note's title and body via `TextEditingController`s synced cleanly to the note list, plus folder tag switcher in the editor.
+Preload these 6 notes across `Work`, `Personal`, and `Ideas`:
+- `Q3 Architecture Review` (`Work`, pinned) — API gateway timeouts, caching layer benchmarks, and rollout checklist for September.
+- `Product Launch Checklist` (`Work`) — Final QA pass, press kit screenshots, release notes draft, and billing webhook test.
+- `Tokyo Autumn Itinerary` (`Personal`, pinned) — Shinjuku ramen spots, Yanaka morning walk, teamLab tickets, and Hakone day trip train times.
+- `Weekend Sourdough Ratios` (`Personal`) — 500g bread flour, 375g water (75% hydration), 100g active starter, and 10g sea salt.
+- `Local-First Sync Ideas` (`Ideas`) — Conflict-free notes merging, offline queue retries, and compact delta snapshots.
+- `Podcast Episode Outline` (`Ideas`) — Intro hook on indie software, 3 guest questions, listener mailbag, and closing picks.
 
-### Rendering & Stability Requirements
-- The default initial frame must render the populated notes workspace immediately (with the first note active in the editor pane on tablet) with zero `RenderFlex overflowed` warnings or runtime exceptions.
-- Do **not** use `Timer.periodic` or infinite unbounded animations; keep transitions finite so golden screenshot tests using `pump` render cleanly.
+Include a live search bar filtering titles and body text, folder filter chips (`All`, `Work`, `Personal`, `Ideas`), a pin/unpin toggle that updates pinned grouping immediately, editable title and body fields synced with the list, and a `New Note` button that creates a fresh note and opens it for editing.
 
-### Output Contract
-- Return a single self-contained `main.dart` targeting Flutter 3.x (Material 3, `useMaterial3: true`, null-safe Dart).
-- Use **zero third-party packages** (only `dart:*`, `package:flutter/material.dart`, `package:flutter/cupertino.dart`, `package:flutter/services.dart`).
-- Do **not** use `Image.network` or local asset images; use Material `Icons`, `CustomPaint`, gradients, and styled shapes only.
-- Entry point MUST be exact:
-  ```dart
-  void main() => runApp(const BenchApp());
-  ```
-  with a top-level `class BenchApp extends StatelessWidget` (or `StatefulWidget`) providing `const BenchApp({super.key});`, and `debugShowCheckedModeBanner: false` on `MaterialApp`.
-- Must render cleanly with zero overflow errors at both phone (`390×844` logical px) and tablet (`1024×768` logical px) sizes.
-- Wrap the complete file inside a single fenced `` ```dart `` code block with no commentary outside it.
+Put everything in one self-contained main.dart using Flutter Material 3 with no third-party packages, no network images, and no background Timer.periodic on load, starting with void main() => runApp(const BenchApp()); (and working cleanly on both phone and tablet), inside a single ```dart code block.
