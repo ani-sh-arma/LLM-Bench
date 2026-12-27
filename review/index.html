@@ -660,6 +660,29 @@
     .status-warn { background: var(--warn-soft); color: #fcd34d; border: 1px solid rgba(245, 158, 11, 0.4); }
     .status-fail { background: var(--fail-soft); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.4); }
 
+    .auto-score-badge {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 650;
+      padding: 2px 7px;
+      border-radius: 999px;
+    }
+
+    .probe-item-pass { color: #86efac; }
+    .probe-item-fail { color: #fca5a5; }
+
+    .rubric-focus-list {
+      margin: 10px 0 0;
+      padding: 10px 12px 10px 26px;
+      border-top: 1px solid var(--border);
+      color: var(--text-primary);
+      white-space: normal;
+    }
+
+    .rubric-focus-list li {
+      margin: 3px 0;
+    }
+
     .latency-tag {
       font-family: var(--font-mono);
       font-size: 11.5px;
@@ -1675,7 +1698,11 @@ python3 bench.py serve</pre>
               </div>
             </div>
 
-            <div class="prompt-brief-box ${briefOpen ? 'open' : ''}">${escapeHtml(prompt.prompt_text || 'No prompt text provided.')}</div>
+            <div class="prompt-brief-box ${briefOpen ? 'open' : ''}">${escapeHtml(prompt.prompt_text || 'No prompt text provided.')}${
+              Array.isArray(prompt.human_rubric_focus) && prompt.human_rubric_focus.length > 0
+                ? `<ul class="rubric-focus-list"><strong>What to evaluate (UI &amp; Logic):</strong>${prompt.human_rubric_focus.map((f) => `<li>${escapeHtml(f)}</li>`).join('')}</ul>`
+                : ''
+            }</div>
 
             <div class="prompt-toolbar">
               <div class="viewport-tabs" role="tablist" aria-label="Viewport">
@@ -1698,18 +1725,34 @@ python3 bench.py serve</pre>
         `;
       }
 
-      function renderIssuesList(candidate) {
+      function renderAutoScoreBadge(candidate) {
+        const sc = candidate.auto_scores;
+        if (!sc || typeof sc.total !== 'number') return '';
+        const cls = sc.total >= 80 ? 'status-pass' : sc.total >= 50 ? 'status-warn' : 'status-fail';
+        return `<span class="auto-score-badge ${cls}" title="Build ${sc.build || 0}/20 · UI ${sc.ui || 0}/30 · Logic ${sc.logic || 0}/50">${sc.total}/100</span>`;
+      }
+
+      function renderProbeAndIssueItems(candidate) {
+        const items = [];
+        const pd = candidate.probe_details || {};
+        const initList = Array.isArray(pd.initial) ? pd.initial : [];
+        const probeList = Array.isArray(pd.probes) ? pd.probes : [];
+        initList.forEach((r) => {
+          const ok = !!r.passed;
+          items.push(`<li class="${ok ? 'probe-item-pass' : 'probe-item-fail'}">${ok ? '✓' : '✗'} [UI] ${escapeHtml(r.name || '')} — ${escapeHtml(r.detail || '')}</li>`);
+        });
+        probeList.forEach((r) => {
+          const ok = !!r.passed;
+          items.push(`<li class="${ok ? 'probe-item-pass' : 'probe-item-fail'}">${ok ? '✓' : '✗'} [Logic] ${escapeHtml(r.name || '')} — ${escapeHtml(r.detail || '')}</li>`);
+        });
         const issues = (candidate.checks && Array.isArray(candidate.checks.issues)) ? candidate.checks.issues : [];
-        if (issues.length === 0) return '';
-        return issues
-          .map((item) => {
-            if (typeof item === 'string') return `<li>${escapeHtml(item)}</li>`;
-            if (item && typeof item === 'object') {
-              return `<li>${escapeHtml(item.message || item.summary || JSON.stringify(item))}</li>`;
-            }
-            return `<li>${escapeHtml(String(item))}</li>`;
-          })
-          .join('');
+        issues.forEach((item) => {
+          const text = typeof item === 'string' ? item : (item && (item.message || item.summary)) || JSON.stringify(item);
+          if (!text.startsWith('UI check failed:') && !text.startsWith('Logic probe failed:')) {
+            items.push(`<li class="probe-item-fail">! ${escapeHtml(text)}</li>`);
+          }
+        });
+        return items;
       }
 
       function renderCandidateCard(prompt, candidate, activeVp, options = {}) {
@@ -1718,6 +1761,7 @@ python3 bench.py serve</pre>
         const scoreEntry = pState.scores[candidate.blind_id] || {};
         const modelName = getModelName(prompt.id, candidate.blind_id);
         const issues = (candidate.checks && Array.isArray(candidate.checks.issues)) ? candidate.checks.issues : [];
+        const detailItems = renderProbeAndIssueItems(candidate);
         const issueKey = `${prompt.id}::${candidate.blind_id}`;
         const issuesOpen = !!state.expandedIssues[issueKey];
         const hasNotes = typeof scoreEntry.notes === 'string' && scoreEntry.notes.trim().length > 0;
@@ -1731,6 +1775,7 @@ python3 bench.py serve</pre>
               <div class="card-title-row">
                 <span class="candidate-name">${options.prefixLabel ? escapeHtml(options.prefixLabel) + ' · ' : ''}Candidate ${escapeHtml(candidate.blind_id)}</span>
                 ${modelName ? `<span class="model-reveal-badge">${escapeHtml(modelName)}</span>` : ''}
+                ${renderAutoScoreBadge(candidate)}
                 ${renderStatusPill(candidate)}
                 ${state.revealModels ? `<span class="latency-tag">${escapeHtml(formatLatency(candidate.latency_ms))}</span>` : ''}
               </div>
@@ -1745,12 +1790,12 @@ python3 bench.py serve</pre>
               <div class="checks-row">
                 <span class="checks-summary" title="${escapeHtml(issues.map((x) => (typeof x === 'string' ? x : JSON.stringify(x))).join('; '))}">${escapeHtml(summaryText)}</span>
                 <div class="card-links">
-                  ${issues.length > 0 ? `<button type="button" style="padding:2px 8px; font-size:11.5px;" data-action="toggle-issues" data-blind-id="${escapeHtml(candidate.blind_id)}">${issuesOpen ? 'Hide' : 'Issues'} (${issues.length})</button>` : ''}
+                  ${detailItems.length > 0 ? `<button type="button" style="padding:2px 8px; font-size:11.5px;" data-action="toggle-issues" data-blind-id="${escapeHtml(candidate.blind_id)}">${issuesOpen ? 'Hide' : 'Checks'} (${detailItems.length})</button>` : ''}
                   ${artifactHref ? `<a href="${escapeHtml(artifactHref)}" target="_blank" rel="noopener noreferrer">Open Artifact &nearr;</a>` : ''}
                 </div>
               </div>
 
-              ${issues.length > 0 ? `<div class="issues-box ${issuesOpen ? 'open' : ''}"><ul>${renderIssuesList(candidate)}</ul></div>` : ''}
+              ${detailItems.length > 0 ? `<div class="issues-box ${issuesOpen ? 'open' : ''}"><ul>${detailItems.join('')}</ul></div>` : ''}
 
               <div class="rubric-box">
                 ${RUBRIC_AXES.map((ax) => {

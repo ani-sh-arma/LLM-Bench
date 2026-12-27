@@ -440,7 +440,9 @@ def run_model(
     *,
     config_path: Path | None = None,
     category: str | None = None,
+    skill: str | None = None,
     prompt_ids: list[str] | None = None,
+    limit: int | None = None,
     overwrite: bool = False,
     delay: float = 1.5,
     timeout: int = 300,
@@ -458,7 +460,7 @@ def run_model(
         return 2
     profile = models[model_slug]
 
-    prompts = load_prompts(category=category, prompt_ids=prompt_ids)
+    prompts = load_prompts(category=category, prompt_ids=prompt_ids, skill=skill, limit=limit)
     if not prompts:
         print("Error: no matching prompts found in prompts/.", file=sys.stderr)
         return 2
@@ -600,7 +602,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("model", help="Model slug defined in config/models.json")
     parser.add_argument("--config", type=Path, default=None, help="Path to models.json")
     parser.add_argument("--category", choices=["web", "flutter"], default=None, help="Run only one category")
+    parser.add_argument("--skill", default=None, help="Run only prompts matching a skill tag")
     parser.add_argument("--prompts", default=None, help="Comma-separated prompt IDs to run")
+    parser.add_argument("--limit", type=int, default=None, help="Run at most N matching prompts")
     parser.add_argument("--overwrite", action="store_true", help="Re-run even if artifact already exists")
     parser.add_argument("--delay", type=float, default=1.5, help="Seconds to pause between calls (default: 1.5)")
     parser.add_argument("--timeout", type=int, default=300, help="Per-request timeout in seconds (default: 300)")
@@ -616,7 +620,9 @@ def main(argv: list[str] | None = None) -> int:
             args.model,
             config_path=args.config,
             category=args.category,
+            skill=args.skill,
             prompt_ids=prompt_ids,
+            limit=args.limit,
             overwrite=args.overwrite,
             delay=args.delay,
             timeout=args.timeout,

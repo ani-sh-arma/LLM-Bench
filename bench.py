@@ -18,10 +18,12 @@ SCRIPTS_DIR = ROOT_DIR / "scripts"
 sys.path.insert(0, str(SCRIPTS_DIR))
 
 from common import (  # noqa: E402
+    CHECKS_DIR,
     MODELS_CONFIG_PATH,
     MODELS_EXAMPLE_PATH,
     RUNS_DIR,
     list_run_models,
+    load_check_spec,
     load_dotenv,
     load_models_config,
     load_prompts,
@@ -36,14 +38,16 @@ def _run_subprocess(cmd: list[str], *, cwd: Path = ROOT_DIR) -> int:
 
 
 def cmd_list_prompts(args: argparse.Namespace) -> int:
-    prompts = load_prompts(category=args.category)
+    prompts = load_prompts(category=args.category, skill=args.skill)
     if not prompts:
         print("No prompts found in prompts/.")
         return 0
-    print(f"{'ID':<32} {'CAT':<8} {'DIFF':<7} {'SKILL':<20} TITLE")
-    print("-" * 100)
+    print(f"{'ID':<32} {'CAT':<8} {'DIFF':<7} {'SKILL':<20} {'PROBES':<7} TITLE")
+    print("-" * 108)
     for p in prompts:
-        print(f"{p.id:<32} {p.category:<8} {p.difficulty:<7} {p.skill:<20} {p.title}")
+        chk = load_check_spec(p.id) or {}
+        n_probes = len(chk.get("logic_probes") or [])
+        print(f"{p.id:<32} {p.category:<8} {p.difficulty:<7} {p.skill:<20} {n_probes:<7} {p.title}")
     print(f"\nTotal: {len(prompts)} prompt(s)")
     return 0
 
@@ -111,8 +115,12 @@ def cmd_run(args: argparse.Namespace) -> int:
         gen_cmd.extend(["--config", str(args.config)])
     if args.category:
         gen_cmd.extend(["--category", args.category])
+    if args.skill:
+        gen_cmd.extend(["--skill", args.skill])
     if args.prompts:
         gen_cmd.extend(["--prompts", args.prompts])
+    if args.limit:
+        gen_cmd.extend(["--limit", str(args.limit)])
     if args.overwrite:
         gen_cmd.append("--overwrite")
     if args.delay is not None:
@@ -175,11 +183,13 @@ def cmd_doctor(args: argparse.Namespace) -> int:
     py_ver = f"{sys.version_info.major}.{sys.version_info.minor}.{sys.version_info.micro}"
     row("Python 3", sys.version_info >= (3, 10), py_ver)
 
-    # 2. Prompts
+    # 2. Prompts & check specs
     prompts = load_prompts()
     web_n = sum(1 for p in prompts if p.category == "web")
     fl_n = sum(1 for p in prompts if p.category == "flutter")
-    row("Prompts", len(prompts) == 12, f"{len(prompts)} loaded ({web_n} web, {fl_n} flutter)")
+    row("Prompts", len(prompts) >= 50, f"{len(prompts)} loaded ({web_n} web, {fl_n} flutter)")
+    checks_ok = sum(1 for p in prompts if (CHECKS_DIR / f"{p.id}.json").is_file())
+    row("Logic check specs", checks_ok == len(prompts) and len(prompts) >= 50, f"{checks_ok}/{len(prompts)} matching checks/*.json")
 
     # 3. Node + Playwright + Chromium
     node_path = shutil.which("node")
@@ -260,10 +270,13 @@ def cmd_status(_args: argparse.Namespace) -> int:
     if not models:
         print("No runs yet. Run: python3 bench.py run <model-slug>")
         return 0
-    print(f"{'MODEL':<26} {'GEN':<8} {'RENDERED':<10} {'PASS':<8} MISSING")
-    print("-" * 92)
+    print(f"{'MODEL':<26} {'GEN':<8} {'RENDERED':<10} {'AVG /100':<10} {'UI /30':<8} {'LOGIC /50':<10} MISSING")
+    print("-" * 102)
     for model in models:
-        gen = ren = passed = 0
+        gen = ren = 0
+        totals: list[int] = []
+        uis: list[int] = []
+        logics: list[int] = []
         missing: list[str] = []
         for p in prompts:
             rdir = RUNS_DIR / model / p.id
@@ -275,27 +288,15 @@ def cmd_status(_args: argparse.Namespace) -> int:
             rep = read_json(rdir / ("web-report.json" if p.category == "web" else "flutter-report.json"))
             if isinstance(rep, dict) and rep.get("ok"):
                 ren += 1
-                if p.category == "web":
-                    vps = rep.get("viewports") or {}
-                    clean = (
-                        not (rep.get("consoleErrors") or [])
-                        and not (rep.get("pageErrors") or [])
-                        and not (rep.get("blockedRequests") or [])
-                        and not (rep.get("failedRequests") or [])
-                        and not int(rep.get("brokenImages") or 0)
-                        and not (vps.get("desktop") or {}).get("horizontalOverflow")
-                        and not (vps.get("mobile") or {}).get("horizontalOverflow")
-                    )
-                else:
-                    clean = (
-                        int(rep.get("analyze_errors") or 0) == 0
-                        and int(rep.get("overflow_errors") or 0) == 0
-                        and not (rep.get("runtime_errors") or [])
-                    )
-                if clean:
-                    passed += 1
-        miss_str = ", ".join(missing) if missing else "none"
-        print(f"{model:<26} {gen}/{len(prompts):<6} {ren}/{len(prompts):<8} {passed}/{len(prompts):<6} {miss_str}")
+            if isinstance(rep, dict) and isinstance(rep.get("scores"), dict):
+                totals.append(int(rep["scores"].get("total", 0)))
+                uis.append(int(rep["scores"].get("ui", 0)))
+                logics.append(int(rep["scores"].get("logic", 0)))
+        avg_t = f"{sum(totals)/len(totals):.1f}" if totals else "—"
+        avg_u = f"{sum(uis)/len(uis):.1f}" if uis else "—"
+        avg_l = f"{sum(logics)/len(logics):.1f}" if logics else "—"
+        miss_str = ", ".join(missing[:6]) + (f" (+{len(missing)-6})" if len(missing) > 6 else "") if missing else "none"
+        print(f"{model:<26} {gen}/{len(prompts):<6} {ren}/{len(prompts):<8} {avg_t:<10} {avg_u:<8} {avg_l:<10} {miss_str}")
     return 0
 
 
@@ -353,8 +354,9 @@ def build_parser() -> argparse.ArgumentParser:
     )
     sub = parser.add_subparsers(dest="command", required=True)
 
-    p_lp = sub.add_parser("list-prompts", help="List all 12 benchmark scenarios")
+    p_lp = sub.add_parser("list-prompts", help="List all benchmark scenarios")
     p_lp.add_argument("--category", choices=["web", "flutter"], default=None)
+    p_lp.add_argument("--skill", default=None, help="Filter by skill tag")
     p_lp.set_defaults(func=cmd_list_prompts)
 
     p_lm = sub.add_parser("list-models", help="List configured model profiles")
@@ -368,7 +370,9 @@ def build_parser() -> argparse.ArgumentParser:
     p_run.add_argument("model", help="Model slug from config/models.json")
     p_run.add_argument("--config", type=Path, default=None)
     p_run.add_argument("--category", choices=["web", "flutter"], default=None)
+    p_run.add_argument("--skill", default=None, help="Run only prompts matching a skill tag")
     p_run.add_argument("--prompts", default=None, help="Comma-separated prompt IDs")
+    p_run.add_argument("--limit", type=int, default=None, help="Run at most N matching prompts")
     p_run.add_argument("--overwrite", action="store_true")
     p_run.add_argument("--delay", type=float, default=1.5)
     p_run.add_argument("--timeout", type=int, default=300)

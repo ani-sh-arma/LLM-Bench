@@ -12,6 +12,7 @@ from typing import Any
 from common import RESULTS_DIR, load_prompts, read_json, utc_now_iso, write_json
 
 DEFAULT_BLIND_MAP = RESULTS_DIR / "blind-map.json"
+DEFAULT_SUMMARY_JSON = RESULTS_DIR / "summary.json"
 DEFAULT_OUT_JSON = RESULTS_DIR / "final-rankings.json"
 DEFAULT_OUT_MD = RESULTS_DIR / "final-rankings.md"
 AXES = ("adherence", "visual", "responsive", "overall")
@@ -121,6 +122,9 @@ def compute_rankings(scores_path: Path, blind_map_path: Path) -> dict[str, Any]:
             "scores": unblinded_scores,
         }
 
+    summary_data = read_json(DEFAULT_SUMMARY_JSON)
+    auto_models = summary_data.get("models") if isinstance(summary_data, dict) else {}
+
     leaderboard: list[dict[str, Any]] = []
     for model, s in stats.items():
         axis_avgs = {a: _avg(s["axes"][a]) for a in AXES}
@@ -128,10 +132,14 @@ def compute_rankings(scores_path: Path, blind_map_path: Path) -> dict[str, Any]:
         composite = _avg(valid_avgs)
         pair_total = s["pair_wins"] + s["pair_losses"] + s["pair_ties"]
         pair_win_rate = round((s["pair_wins"] + 0.5 * s["pair_ties"]) / pair_total * 100, 1) if pair_total else None
+        auto_m = auto_models.get(model) if isinstance(auto_models, dict) else None
         leaderboard.append(
             {
                 "model": model,
                 "scored_prompts": s["scored_prompts"],
+                "auto_total_avg": auto_m.get("avg_total") if isinstance(auto_m, dict) else None,
+                "auto_ui_avg": auto_m.get("avg_ui") if isinstance(auto_m, dict) else None,
+                "auto_logic_avg": auto_m.get("avg_logic") if isinstance(auto_m, dict) else None,
                 "prompt_wins": s["prompt_wins"],
                 "pair_wins": s["pair_wins"],
                 "pair_losses": s["pair_losses"],
@@ -180,16 +188,19 @@ def render_markdown(data: dict[str, Any]) -> str:
 
     lines.extend(
         [
-            "| Rank | Model | Composite | Overall | Adherence | Visual | Responsive | Web | Flutter | Prompt Wins | Pairwise (W-L-T) |",
-            "|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
+            "| Rank | Model | Human (/5) | Auto (/100) | Auto UI (/30) | Auto Logic (/50) | Adherence | Visual | Responsive | Web | Flutter | Prompt Wins | Pairwise (W-L-T) |",
+            "|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
         ]
     )
     for rank, r in enumerate(lb, start=1):
         pw = f"{r['pair_wins']}-{r['pair_losses']}-{r['pair_ties']}"
         if r["pair_win_rate_pct"] is not None:
             pw += f" ({r['pair_win_rate_pct']}%)"
+        auto_tot = f"{r['auto_total_avg']:.1f}" if r.get("auto_total_avg") is not None else "—"
+        auto_ui = f"{r['auto_ui_avg']:.1f}" if r.get("auto_ui_avg") is not None else "—"
+        auto_lg = f"{r['auto_logic_avg']:.1f}" if r.get("auto_logic_avg") is not None else "—"
         lines.append(
-            f"| {rank} | `{r['model']}` | **{_fmt(r['composite_avg'])}** | {_fmt(r['overall_avg'])} | "
+            f"| {rank} | `{r['model']}` | **{_fmt(r['composite_avg'])}** | **{auto_tot}** | {auto_ui} | {auto_lg} | "
             f"{_fmt(r['adherence_avg'])} | {_fmt(r['visual_avg'])} | {_fmt(r['responsive_avg'])} | "
             f"{_fmt(r['web_overall_avg'])} | {_fmt(r['flutter_overall_avg'])} | "
             f"{r['prompt_wins']} | {pw} |"

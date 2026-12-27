@@ -7,9 +7,11 @@ import { parseArgs } from 'node:util';
 
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
 const ROOT_DIR = path.resolve(SCRIPT_DIR, '..');
+const CHECKS_DIR = path.join(ROOT_DIR, 'checks');
 
 const MAX_ERRORS = 50;
 const SETTLE_DELAY_MS = 350;
+const INTERACTION_SETTLE_MS = 250;
 
 const SCREENSHOT_PATHS = {
   desktop: 'screens/desktop.png',
@@ -25,7 +27,7 @@ Options:
   --model <slug>       Render only this model under runs/<slug>
   --prompt <id>        Render only these prompt IDs (comma-separated)
   --overwrite          Re-render even if web-report.json is ok and screenshots exist
-  --allow-network      Allow external http:// and https:// requests (default: false)
+  --allow-network      Allow external http(s):// and ws(s):// requests (default: false)
   --timeout <ms>       Navigation/screenshot timeout in milliseconds (default: 30000)
   -h, --help           Show this help message
 `);
@@ -40,6 +42,18 @@ async function exists(targetPath) {
   }
 }
 
+async function loadCheckSpec(promptId) {
+  const checkPath = path.join(CHECKS_DIR, `${promptId}.json`);
+  if (!(await exists(checkPath))) {
+    return null;
+  }
+  try {
+    return JSON.parse(await fs.readFile(checkPath, 'utf8'));
+  } catch {
+    return null;
+  }
+}
+
 async function isCachedRun(runDir) {
   const reportPath = path.join(runDir, 'web-report.json');
   if (!(await exists(reportPath))) {
@@ -48,7 +62,7 @@ async function isCachedRun(runDir) {
   try {
     const raw = await fs.readFile(reportPath, 'utf8');
     const report = JSON.parse(raw);
-    if (report?.ok !== true) {
+    if (report?.ok !== true || !report?.scores) {
       return false;
     }
     for (const relPath of Object.values(SCREENSHOT_PATHS)) {
@@ -103,6 +117,493 @@ async function discoverRuns(runsRoot, modelFilter, promptFilter) {
   }
 
   return discovered;
+}
+
+async function readPageSnapshot(page) {
+  return page.evaluate(() => {
+    const bodyText = (document.body?.innerText || '').trim();
+    const inputVals = Array.from(document.querySelectorAll('input, textarea, select'))
+      .map((el) => {
+        if (el.tagName === 'SELECT') {
+          const opt = el.options[el.selectedIndex];
+          return opt ? opt.textContent : el.value;
+        }
+        return el.value || '';
+      })
+      .filter(Boolean)
+      .join(' ');
+    const fullText = `${bodyText}\n${inputVals}`.trim();
+
+    const controls = document.querySelectorAll(
+      'button, input, select, textarea, [role="button"], [role="tab"], [role="switch"], summary, a[href]'
+    ).length;
+    const graphics = document.querySelectorAll('svg, canvas').length;
+
+    const rootStyle = getComputedStyle(document.documentElement);
+    const bodyStyle = document.body ? getComputedStyle(document.body) : null;
+    const themeSig = JSON.stringify({
+      htmlClass: document.documentElement.className,
+      htmlTheme: document.documentElement.getAttribute('data-theme') || '',
+      bodyClass: document.body?.className || '',
+      bodyTheme: document.body?.getAttribute('data-theme') || '',
+      htmlBg: rootStyle.backgroundColor,
+      bodyBg: bodyStyle?.backgroundColor || '',
+      bodyColor: bodyStyle?.color || '',
+    });
+
+    return {
+      text: fullText,
+      textLower: fullText.toLowerCase(),
+      textLength: bodyText.length,
+      controls,
+      graphics,
+      themeSig,
+    };
+  });
+}
+
+function evaluateTextCheck(check, snapshot) {
+  const type = check.type;
+  const patterns = Array.isArray(check.patterns) ? check.patterns.map((p) => String(p).toLowerCase()) : [];
+
+  if (type === 'text_all') {
+    const missing = patterns.filter((p) => !snapshot.textLower.includes(p));
+    return {
+      name: check.name || 'text_all',
+      passed: missing.length === 0,
+      detail: missing.length === 0 ? 'all matched' : `missing: ${missing.slice(0, 4).join(', ')}`,
+    };
+  }
+  if (type === 'text_any') {
+    const hit = patterns.find((p) => snapshot.textLower.includes(p));
+    return {
+      name: check.name || 'text_any',
+      passed: Boolean(hit),
+      detail: hit ? `matched "${hit}"` : `none found of: ${patterns.slice(0, 4).join(' | ')}`,
+    };
+  }
+  if (type === 'text_absent') {
+    const found = patterns.filter((p) => snapshot.textLower.includes(p));
+    return {
+      name: check.name || 'text_absent',
+      passed: found.length === 0,
+      detail: found.length === 0 ? 'absent as expected' : `still visible: ${found.slice(0, 3).join(', ')}`,
+    };
+  }
+  if (type === 'min_controls') {
+    const req = Number(check.count || 1);
+    return {
+      name: check.name || `min_controls(${req})`,
+      passed: snapshot.controls >= req,
+      detail: `found ${snapshot.controls} interactive controls (need >= ${req})`,
+    };
+  }
+  if (type === 'has_graphics') {
+    const req = Number(check.count || 1);
+    return {
+      name: check.name || `has_graphics(${req})`,
+      passed: snapshot.graphics >= req,
+      detail: `found ${snapshot.graphics} SVG/Canvas element(s) (need >= ${req})`,
+    };
+  }
+  return { name: check.name || String(type), passed: false, detail: `unknown check type: ${type}` };
+}
+
+async function performWebAction(page, action) {
+  const type = action?.type;
+
+  if (type === 'click_text' || type === 'tap_text') {
+    const patterns = (action.patterns || []).map((p) => String(p).toLowerCase());
+    const ok = await page.evaluate((pats) => {
+      const isVisible = (el) => {
+        if (!el) return false;
+        const style = getComputedStyle(el);
+        if (style.display === 'none' || style.visibility === 'hidden' || Number(style.opacity) === 0) return false;
+        const r = el.getBoundingClientRect();
+        return r.width > 0 && r.height > 0;
+      };
+      const labelOf = (el) => {
+        const parts = [
+          el.innerText || '',
+          el.textContent || '',
+          el.getAttribute('aria-label') || '',
+          el.getAttribute('title') || '',
+          el.value || '',
+        ];
+        return parts.join(' ').replace(/\s+/g, ' ').trim().toLowerCase();
+      };
+
+      const priority = Array.from(
+        document.querySelectorAll(
+          'button, [role="button"], [role="tab"], [role="switch"], summary, a, label, input[type="button"], input[type="submit"], input[type="checkbox"], input[type="radio"]'
+        )
+      ).filter(isVisible);
+
+      for (const pat of pats) {
+        const exact = priority.find((el) => labelOf(el) === pat);
+        if (exact) {
+          exact.scrollIntoView({ block: 'center', inline: 'center' });
+          exact.click();
+          return `clicked exact "${pat}"`;
+        }
+        const sub = priority.find((el) => labelOf(el).includes(pat));
+        if (sub) {
+          sub.scrollIntoView({ block: 'center', inline: 'center' });
+          sub.click();
+          return `clicked "${pat}"`;
+        }
+      }
+
+      // Fallback: smallest visible leaf/clickable element containing pattern
+      const all = Array.from(document.querySelectorAll('div, span, li, td, p, h1, h2, h3, h4, svg')).filter(isVisible);
+      for (const pat of pats) {
+        const matches = all
+          .filter((el) => {
+            const t = (el.innerText || el.textContent || '').trim().toLowerCase();
+            return t.includes(pat) && t.length <= Math.max(80, pat.length * 4);
+          })
+          .sort((a, b) => (a.innerText || '').length - (b.innerText || '').length);
+        if (matches.length > 0) {
+          matches[0].scrollIntoView({ block: 'center', inline: 'center' });
+          matches[0].click();
+          return `clicked fallback "${pat}"`;
+        }
+      }
+      return null;
+    }, patterns);
+    return ok ? { acted: true, detail: ok } : { acted: false, detail: `no element matched: ${patterns.join(' | ')}` };
+  }
+
+  if (type === 'fill_input' || type === 'fill_and_submit') {
+    const matchHint = action.match ? String(action.match).toLowerCase() : '';
+    const idx = Number.isInteger(action.index) ? action.index : 0;
+    const val = String(action.value ?? '');
+
+    const filled = await page.evaluate(
+      ({ hint, index, value }) => {
+        const isVisible = (el) => {
+          const style = getComputedStyle(el);
+          if (style.display === 'none' || style.visibility === 'hidden') return false;
+          const r = el.getBoundingClientRect();
+          return r.width > 0 && r.height > 0;
+        };
+        const inputs = Array.from(
+          document.querySelectorAll(
+            'input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="button"]):not([type="submit"]):not([type="hidden"]), textarea'
+          )
+        ).filter(isVisible);
+        if (inputs.length === 0) return null;
+
+        let target = null;
+        if (hint) {
+          target = inputs.find((el) => {
+            const id = el.id ? document.querySelector(`label[for="${CSS.escape(el.id)}"]`)?.textContent || '' : '';
+            const parentLabel = el.closest('label')?.textContent || '';
+            const blob = `${el.placeholder || ''} ${el.name || ''} ${el.id || ''} ${el.getAttribute('aria-label') || ''} ${id} ${parentLabel} ${el.value || ''}`.toLowerCase();
+            return blob.includes(hint);
+          });
+        }
+        if (!target) {
+          target = inputs[Math.min(index, inputs.length - 1)];
+        }
+        target.scrollIntoView({ block: 'center' });
+        target.focus();
+        const proto = target.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+        const setter = Object.getOwnPropertyDescriptor(proto, 'value')?.set;
+        if (setter) setter.call(target, value);
+        else target.value = value;
+        target.dispatchEvent(new Event('input', { bubbles: true }));
+        target.dispatchEvent(new Event('change', { bubbles: true }));
+        target.dispatchEvent(new KeyboardEvent('keyup', { bubbles: true, key: 'Enter' }));
+        return `filled input with "${value.slice(0, 30)}"`;
+      },
+      { hint: matchHint, index: idx, value: val }
+    );
+    if (!filled) return { acted: false, detail: 'no visible text input found' };
+
+    if (type === 'fill_and_submit') {
+      await page.waitForTimeout(120);
+      const submitPatterns = action.submit_patterns || ['Apply', 'Submit', 'Add', 'Save', 'Continue', 'Search'];
+      const subRes = await performWebAction(page, { type: 'click_text', patterns: submitPatterns });
+      if (!subRes.acted) {
+        await page.keyboard.press('Enter').catch(() => {});
+        return { acted: true, detail: `${filled}; pressed Enter` };
+      }
+      return { acted: true, detail: `${filled}; ${subRes.detail}` };
+    }
+    return { acted: true, detail: filled };
+  }
+
+  if (type === 'toggle_control') {
+    const patterns = (action.patterns || []).map((p) => String(p).toLowerCase());
+    const toggled = await page.evaluate((pats) => {
+      const isVisible = (el) => {
+        const style = getComputedStyle(el);
+        if (style.display === 'none' || style.visibility === 'hidden') return false;
+        const r = el.getBoundingClientRect();
+        return r.width > 0 && r.height > 0;
+      };
+      const toggles = Array.from(
+        document.querySelectorAll('input[type="checkbox"], [role="switch"]')
+      ).filter(isVisible);
+      if (toggles.length > 0) {
+        let target = toggles[0];
+        if (pats.length > 0) {
+          const hit = toggles.find((el) => {
+            const ctx = (el.closest('label, li, tr, div')?.innerText || el.getAttribute('aria-label') || '').toLowerCase();
+            return pats.some((p) => ctx.includes(p));
+          });
+          if (hit) target = hit;
+        }
+        target.scrollIntoView({ block: 'center' });
+        target.click();
+        return 'toggled checkbox/switch';
+      }
+      return null;
+    }, patterns);
+    if (toggled) return { acted: true, detail: toggled };
+    if (patterns.length > 0) {
+      return performWebAction(page, { type: 'click_text', patterns });
+    }
+    return { acted: false, detail: 'no visible checkbox/switch found' };
+  }
+
+  if (type === 'adjust_slider') {
+    const idx = Number.isInteger(action.index) ? action.index : 0;
+    const fraction = Number.isFinite(Number(action.fraction)) ? Number(action.fraction) : 0.85;
+    const moved = await page.evaluate(
+      ({ index, frac }) => {
+        const sliders = Array.from(document.querySelectorAll('input[type="range"]')).filter((el) => {
+          const r = el.getBoundingClientRect();
+          return r.width > 0 && r.height > 0;
+        });
+        if (sliders.length === 0) return null;
+        const target = sliders[Math.min(index, sliders.length - 1)];
+        const min = Number(target.min || 0);
+        const max = Number(target.max || 100);
+        const step = Number(target.step || 1);
+        let next = min + (max - min) * frac;
+        if (step > 0) next = Math.round(next / step) * step;
+        if (Math.abs(next - Number(target.value)) < 1e-6) {
+          next = Number(target.value) === max ? min : max;
+        }
+        const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
+        if (setter) setter.call(target, String(next));
+        else target.value = String(next);
+        target.dispatchEvent(new Event('input', { bubbles: true }));
+        target.dispatchEvent(new Event('change', { bubbles: true }));
+        return `set slider to ${next}`;
+      },
+      { index: idx, frac: fraction }
+    );
+    return moved ? { acted: true, detail: moved } : { acted: false, detail: 'no visible range slider found' };
+  }
+
+  if (type === 'select_option') {
+    const val = String(action.value || '').toLowerCase();
+    const selected = await page.evaluate((wanted) => {
+      const selects = Array.from(document.querySelectorAll('select'));
+      for (const sel of selects) {
+        const opt = Array.from(sel.options).find(
+          (o) => o.value.toLowerCase().includes(wanted) || (o.textContent || '').toLowerCase().includes(wanted)
+        );
+        if (opt) {
+          sel.value = opt.value;
+          sel.dispatchEvent(new Event('input', { bubbles: true }));
+          sel.dispatchEvent(new Event('change', { bubbles: true }));
+          return `selected "${opt.textContent?.trim() || opt.value}"`;
+        }
+      }
+      return null;
+    }, val);
+    return selected ? { acted: true, detail: selected } : { acted: false, detail: `no <select> option matched "${val}"` };
+  }
+
+  return { acted: false, detail: `unsupported action type: ${type}` };
+}
+
+function evaluateProbeExpect(expectSpec, before, after) {
+  const type = expectSpec?.type;
+  const patterns = (expectSpec?.patterns || []).map((p) => String(p).toLowerCase());
+
+  if (type === 'text_any') {
+    const hit = patterns.find((p) => after.textLower.includes(p));
+    return {
+      passed: Boolean(hit),
+      detail: hit ? `found "${hit}"` : `none found of: ${patterns.slice(0, 4).join(' | ')}`,
+    };
+  }
+  if (type === 'text_all') {
+    const missing = patterns.filter((p) => !after.textLower.includes(p));
+    return {
+      passed: missing.length === 0,
+      detail: missing.length === 0 ? 'all matched' : `missing: ${missing.slice(0, 4).join(', ')}`,
+    };
+  }
+  if (type === 'text_absent') {
+    const still = patterns.filter((p) => after.textLower.includes(p));
+    return {
+      passed: still.length === 0,
+      detail: still.length === 0 ? 'removed/hidden as expected' : `still visible: ${still.slice(0, 3).join(', ')}`,
+    };
+  }
+  if (type === 'text_changed' || type === 'dom_changed') {
+    const changed = after.text !== before.text || after.themeSig !== before.themeSig;
+    return {
+      passed: changed,
+      detail: changed ? 'visible state updated' : 'no visible state change detected',
+    };
+  }
+  if (type === 'theme_changed') {
+    const changed = after.themeSig !== before.themeSig;
+    return {
+      passed: changed,
+      detail: changed ? 'theme/colors updated' : 'no theme/background change detected',
+    };
+  }
+  return { passed: false, detail: `unknown expect type: ${type}` };
+}
+
+async function runWebCheckSuite({ context, fileUrl, checkSpec, allowNetwork, timeout }) {
+  const initialResults = [];
+  const probeResults = [];
+  const interactionErrors = [];
+  let uiMetrics = { textLength: 0, controls: 0, graphics: 0 };
+
+  async function openFreshPage() {
+    const page = await context.newPage();
+    const blockedSet = new WeakSet();
+    page.on('dialog', (d) => d.dismiss().catch(() => {}));
+    page.on('pageerror', (err) => interactionErrors.push(String(err?.message || err)));
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') {
+        const txt = msg.text().trim();
+        if (txt && !txt.includes('ERR_BLOCKED_BY_CLIENT')) {
+          interactionErrors.push(txt);
+        }
+      }
+    });
+    if (!allowNetwork) {
+      await page.route(/^(https?|wss?):\/\//i, async (route) => {
+        blockedSet.add(route.request());
+        await route.abort('blockedbyclient');
+      });
+    }
+    await page.goto(fileUrl, { waitUntil: 'load', timeout });
+    await page.waitForTimeout(SETTLE_DELAY_MS);
+    return page;
+  }
+
+  let page = await openFreshPage();
+  try {
+    const initialSnap = await readPageSnapshot(page);
+    uiMetrics = {
+      textLength: initialSnap.textLength,
+      controls: initialSnap.controls,
+      graphics: initialSnap.graphics,
+    };
+
+    if (checkSpec && Array.isArray(checkSpec.initial_checks)) {
+      for (const chk of checkSpec.initial_checks) {
+        initialResults.push(evaluateTextCheck(chk, initialSnap));
+      }
+    }
+
+    if (checkSpec && Array.isArray(checkSpec.logic_probes)) {
+      for (const probe of checkSpec.logic_probes) {
+        if (probe.reset) {
+          await page.close();
+          page = await openFreshPage();
+        }
+        const before = await readPageSnapshot(page);
+        const errBefore = interactionErrors.length;
+        const act = await performWebAction(page, probe.action);
+        await page.waitForTimeout(INTERACTION_SETTLE_MS);
+        const after = await readPageSnapshot(page);
+        const newErrs = interactionErrors.slice(errBefore);
+
+        if (!act.acted) {
+          probeResults.push({
+            name: probe.name || 'probe',
+            passed: false,
+            detail: `action failed: ${act.detail}`,
+          });
+          continue;
+        }
+        const exp = evaluateProbeExpect(probe.expect, before, after);
+        const errNote = newErrs.length > 0 ? ` (+${newErrs.length} runtime err)` : '';
+        probeResults.push({
+          name: probe.name || 'probe',
+          passed: exp.passed && newErrs.length === 0,
+          detail: `${act.detail} -> ${exp.detail}${errNote}`,
+        });
+      }
+    }
+  } finally {
+    await page.close().catch(() => {});
+  }
+
+  return { initialResults, probeResults, uiMetrics, interactionErrors };
+}
+
+function computeWebScores({ ok, report, initialResults, probeResults, uiMetrics, desktopShotBytes, interactionErrors }) {
+  if (!ok) {
+    return {
+      build: 0,
+      ui: 0,
+      logic: 0,
+      total: 0,
+      initial_passed: 0,
+      initial_total: initialResults.length,
+      probes_passed: 0,
+      probes_total: probeResults.length,
+    };
+  }
+
+  // Build score (0-20): 10 for load/render + 10 for zero console/page errors
+  const errCount = (report.consoleErrors?.length || 0) + (report.pageErrors?.length || 0);
+  const build = 10 + Math.max(0, 10 - errCount * 3);
+
+  // UI score (0-30):
+  //   10 pts: zero overflow (5 desktop + 5 mobile)
+  //    5 pts: zero blocked net & zero failed reqs & zero broken images
+  //    5 pts: visual non-blank & richness (PNG > 4KB and text > 40 chars)
+  //   10 pts: initial_checks pass ratio
+  const dOv = Boolean(report.viewports?.desktop?.horizontalOverflow);
+  const mOv = Boolean(report.viewports?.mobile?.horizontalOverflow);
+  const overflowPts = (dOv ? 0 : 5) + (mOv ? 0 : 5);
+
+  const assetIssues =
+    (report.blockedRequests?.length || 0) +
+    (report.failedRequests?.length || 0) +
+    (report.brokenImages || 0);
+  const assetPts = assetIssues === 0 ? 5 : Math.max(0, 5 - assetIssues * 2);
+
+  const nonBlankPts = desktopShotBytes > 4096 && (uiMetrics?.textLength || 0) > 40 ? 5 : 0;
+
+  const initTotal = initialResults.length;
+  const initPassed = initialResults.filter((r) => r.passed).length;
+  const initPts = initTotal > 0 ? Math.round((10 * initPassed) / initTotal) : 10;
+
+  const ui = Math.min(30, overflowPts + assetPts + nonBlankPts + initPts);
+
+  // Logic score (0-50): probe pass ratio minus runtime error penalty
+  const probeTotal = probeResults.length;
+  const probePassed = probeResults.filter((r) => r.passed).length;
+  const rawLogic = probeTotal > 0 ? Math.round((50 * probePassed) / probeTotal) : 0;
+  const penalty = interactionErrors.length > 0 ? Math.min(15, interactionErrors.length * 5) : 0;
+  const logic = Math.max(0, rawLogic - penalty);
+
+  return {
+    build,
+    ui,
+    logic,
+    total: build + ui + logic,
+    initial_passed: initPassed,
+    initial_total: initTotal,
+    probes_passed: probePassed,
+    probes_total: probeTotal,
+  };
 }
 
 async function captureViewport({
@@ -292,8 +793,15 @@ async function main() {
       };
 
       const fileUrl = pathToFileURL(run.indexPath).href;
+      const checkSpec = await loadCheckSpec(run.prompt);
       let desktopMetrics = null;
       let mobileMetrics = null;
+      let checkSummary = {
+        initialResults: [],
+        probeResults: [],
+        uiMetrics: { textLength: 0, controls: 0, graphics: 0 },
+        interactionErrors: [],
+      };
       let runError = null;
       let ok = false;
 
@@ -331,6 +839,14 @@ async function main() {
           diagnostics,
         });
 
+        checkSummary = await runWebCheckSuite({
+          context: desktopContext,
+          fileUrl,
+          checkSpec,
+          allowNetwork,
+          timeout,
+        });
+
         ok = true;
       } catch (err) {
         ok = false;
@@ -346,6 +862,14 @@ async function main() {
         mobileMetrics?.brokenImages ?? 0
       );
 
+      let desktopShotBytes = 0;
+      try {
+        const st = await fs.stat(path.join(screensDir, 'desktop.png'));
+        desktopShotBytes = st.size;
+      } catch {
+        desktopShotBytes = 0;
+      }
+
       const report = {
         ok,
         render_ms: renderMs,
@@ -359,8 +883,25 @@ async function main() {
         failedRequests: Array.from(diagnostics.failedRequests),
         brokenImages,
         screenshots: { ...SCREENSHOT_PATHS },
+        checks: {
+          initial: checkSummary.initialResults,
+          probes: checkSummary.probeResults,
+          ui_metrics: checkSummary.uiMetrics,
+          interaction_errors: checkSummary.interactionErrors.slice(0, 20),
+        },
+        scores: null,
         error: runError,
       };
+
+      report.scores = computeWebScores({
+        ok,
+        report,
+        initialResults: checkSummary.initialResults,
+        probeResults: checkSummary.probeResults,
+        uiMetrics: checkSummary.uiMetrics,
+        desktopShotBytes,
+        interactionErrors: checkSummary.interactionErrors,
+      });
 
       await fs.writeFile(
         path.join(run.runDir, 'web-report.json'),
@@ -378,8 +919,9 @@ async function main() {
 
       if (ok) {
         passed++;
+        const s = report.scores;
         console.log(
-          `${label} -> PASS (${elapsedSec}s, ${totalErrors} errors, ${overflowLabel})`
+          `${label} -> PASS (${elapsedSec}s, score ${s.total}/100 [B:${s.build} U:${s.ui} L:${s.logic}], probes ${s.probes_passed}/${s.probes_total}, ${totalErrors} err, ${overflowLabel})`
         );
       } else {
         failed++;

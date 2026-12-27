@@ -13,6 +13,7 @@ from typing import Any
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 PROMPTS_DIR = ROOT_DIR / "prompts"
+CHECKS_DIR = ROOT_DIR / "checks"
 CONFIG_DIR = ROOT_DIR / "config"
 RUNS_DIR = ROOT_DIR / "runs"
 RESULTS_DIR = ROOT_DIR / "results"
@@ -98,6 +99,8 @@ def parse_frontmatter(text: str, path: Path) -> tuple[dict[str, str], str]:
 def load_prompts(
     category: str | None = None,
     prompt_ids: list[str] | None = None,
+    skill: str | None = None,
+    limit: int | None = None,
 ) -> list[PromptSpec]:
     """Load and filter all prompt specs from prompts/*.md."""
     if not PROMPTS_DIR.is_dir():
@@ -125,6 +128,9 @@ def load_prompts(
     if category:
         cat = category.lower()
         specs = [s for s in specs if s.category == cat]
+    if skill:
+        sk = skill.lower()
+        specs = [s for s in specs if s.skill.lower() == sk]
     if prompt_ids:
         wanted = [p.strip() for p in prompt_ids if p.strip()]
         by_id = {s.id: s for s in specs}
@@ -132,7 +138,15 @@ def load_prompts(
         if unknown:
             raise ValueError(f"Unknown prompt id(s): {', '.join(unknown)}")
         specs = [by_id[p] for p in wanted]
+    if limit is not None and limit > 0:
+        specs = specs[:limit]
     return specs
+
+
+def load_check_spec(prompt_id: str) -> dict[str, Any] | None:
+    """Load quantifiable check spec from checks/<prompt_id>.json if present."""
+    data = read_json(CHECKS_DIR / f"{prompt_id}.json")
+    return data if isinstance(data, dict) else None
 
 
 def load_models_config(config_path: Path | None = None) -> dict[str, dict[str, Any]]:
