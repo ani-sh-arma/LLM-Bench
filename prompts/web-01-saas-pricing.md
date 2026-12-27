@@ -1,40 +1,24 @@
 ---
 id: web-01-saas-pricing
-title: Tracebeam SaaS Pricing Page
+title: Tracebeam Pricing & Seat Estimator
 category: web
-skill: layout-hierarchy
+skill: pricing-math
 difficulty: medium
 expected_file: index.html
 code_lang: html
 ---
 
-You are building a responsive SaaS pricing page for **Tracebeam**, a developer observability and distributed tracing platform for engineering teams.
+I need a pricing page for **Tracebeam**, a developer observability tool. We have three plans:
+- **Starter**: $0/mo (free tier for side projects, up to 2 seats, 50k spans/day, 3-day retention)
+- **Team**: $49/seat/mo — mark this one as our recommended plan (unlimited traces up to 5M spans/day, 30-day retention, Slack & PagerDuty alerts, SSO)
+- **Enterprise**: Custom pricing (dedicated cluster, 1-year retention, SAML/SCIM, 99.99% SLA, named support engineer)
 
-## Role & Brand Context
-- **Tracebeam** provides real-time OpenTelemetry span ingestion, tail-based sampling, latency flamegraphs, and incident alerting.
-- Use a crisp, high-contrast engineering aesthetic with clear typographic hierarchy, disciplined spacing, subtle hairline borders, and a top navigation bar featuring an inline `<svg>` Tracebeam mark, 3 concise links (`Product`, `Pricing`, `Docs`), and a `Start Free` button.
+Add a Monthly / Annual billing toggle where annual gives 20% off ($39.20/seat/mo on Team, or $39 if you prefer whole dollars — just be consistent). Include an interactive seat slider or stepper that defaults to 5 seats so Team initially shows $245/mo on monthly billing (and updates live as you switch billing or move the seats — e.g. 5 seats on annual is $196/mo at $39.20/seat).
 
-## Visual & Layout Requirements
-- **Hero & Billing Toggle**:
-  - Value-driven headline, concise supporting copy, and an accessible **Monthly / Annual** segmented toggle with a prominent `Save 20%` pill badge.
-- **3-Tier Pricing Grid**:
-  1. **Starter** — `$0/mo` (50k spans/mo, 7-day retention, 2 team seats, basic trace search, community support).
-  2. **Team** — `$49/mo` monthly (`$39/mo` billed annually, 20% off), visually elevated with a stronger border/surface and a **Recommended** badge (5M spans/mo, 30-day retention, unlimited seats, Slack & PagerDuty routing, anomaly alerts).
-  3. **Enterprise** — `Custom` (unlimited spans, 365-day retention, SAML/OIDC SSO, dedicated VPC collector, 99.99% uptime SLA).
-- **Feature Comparison Matrix**:
-  - Structured table below the cards with at least **10 realistic feature rows** grouped under **Ingestion & Retention**, **Querying & Alerting**, and **Security & Support**.
-  - Render clear accessible check and dash SVG/text markers (`Included` / `Not included` screen-reader clarity).
-  - Ensure mobile usability at `390px` (e.g., contained horizontal scroll container or sticky first column) with zero page-level horizontal overflow.
-- **FAQ Accordion**:
-  - 4-item accessible accordion (`button` triggers with `aria-expanded` and `aria-controls`) covering span overage protection, switching billing intervals, SOC 2 Type II compliance, and self-hosted collector deployment.
+Below the cards, put a quick feature comparison table across the three plans and a clickable FAQ accordion with these 4 questions (write concise, realistic answers):
+1. Can I change seats mid-month?
+2. What happens if we go over our trace limit?
+3. Is there a free trial for the Team plan?
+4. Do you offer annual invoicing for Enterprise?
 
-## Functional & State Requirements
-- Default initial load renders the **richest populated state** immediately: Monthly active, all 3 pricing cards, full 10+ row comparison matrix, and interactive FAQ ready (never a blank or skeleton screen).
-- Toggling **Monthly / Annual** smoothly updates the Team tier price (`$49` ↔ `$39`), updates billing cadence notes (`per month` vs `per month, billed annually`), and reflects the 20% savings state.
-- All copy must be authentic observability content with zero placeholder or lorem ipsum text.
-
-## Output Contract
-- Return a single self-contained `index.html` with embedded `<style>` and `<script>` (vanilla HTML/CSS/JS only).
-- Do NOT use external CDNs, external fonts, or external image URLs (`http://`/`https://` requests will be blocked during testing). Use thoughtful system font stacks, CSS, and inline `<svg>` / data URIs only.
-- Must look great and have zero horizontal page overflow at both `1440×900` (desktop) and `390×844` (mobile).
-- Wrap the complete file inside a single fenced `` ```html `` code block with no commentary outside it.
+Feel free to design the layout, colors, and typography however looks best for a sharp developer SaaS. Keep everything in one self-contained index.html (vanilla HTML/CSS/JS, no external CDNs or image URLs, inline SVG/Canvas is fine) that works nicely on desktop and mobile, and return it inside a single ```html code block.

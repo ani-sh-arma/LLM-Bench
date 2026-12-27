@@ -1,37 +1,20 @@
 ---
 id: web-03-checkout-stepper
-title: Kiln & Grain Checkout Stepper
+title: Kiln & Grain Multi-Step Checkout
 category: web
-skill: forms-states
+skill: forms-validation
 difficulty: medium
 expected_file: index.html
 code_lang: html
 ---
 
-You are building a 3-step e-commerce checkout experience for **Kiln & Grain**, an independent specialty coffee roaster and ceramic ware workshop.
+Build a 3-step checkout flow for **Kiln & Grain**, a small-batch coffee roaster. The three steps should be **Shipping**, **Payment**, and **Review**, with an order summary that stays handy across all steps.
 
-## Role & Brand Context
-- **Kiln & Grain** ships small-batch single-origin roasts and stoneware brewing gear directly from their roastery.
-- Craft a warm, tactile editorial commerce aesthetic using warm stone/parchment surfaces, deep espresso ink, terracotta/copper accents, and an inline `<svg>` Kiln & Grain emblem plus clean SVG product thumbnails.
+Pre-populate the cart with these 3 items (subtotal should start at $72.00, 8% tax is $5.76, total $77.76):
+- Ethiopia Yirgacheffe (whole bean, 340g) — $18 × 2
+- Colombia Huila (pour over grind, 340g) — $22 × 1
+- Espresso Blend (espresso grind, 340g) — $14 × 1
 
-## Visual & Layout Requirements
-- **Interactive 3-Step Progress Stepper**:
-  - **1. Shipping**, **2. Delivery & Payment**, and **3. Review & Confirm** (users can navigate back to earlier completed steps).
-- **Two-Column Desktop / Stacked Mobile Layout**:
-  - **Main Form Panel**:
-    - *Step 1 (Shipping)*: Full name, email address, street address, city, state/province, postal code, and country selector.
-    - *Step 2 (Delivery & Payment)*: Delivery speed radio cards (**Standard Roast Ground — Free** vs. **Express Roastery Air — $12.00**, dynamically recalculating totals), cardholder name, **auto-spaced card number input** (`4242 4242 4242 4242`), expiry (`MM/YY`), and CVC (`3–4` digits).
-    - *Step 3 (Review & Confirm)*: Structured read-only summary of shipping destination, chosen delivery tier, masked card details, and **Place Order** button.
-  - **Persistent Sticky Order Summary Sidebar**:
-    - Pre-populated with 2–3 authentic items (e.g., *Ethiopia Guji Natural — 340g*, *Kiln House Espresso — 1kg*, *Stoneware V60 Dripper*), working `-` / `+` quantity steppers, a promo code field accepting `ROAST10` for **10% off** (with clear inline error text for unrecognized codes), and itemized Subtotal, Discount, Shipping, Tax, and Total.
+Give each item `+` / `-` quantity buttons that recalculate subtotal, tax, and total immediately (don't let total break if qty goes down). Add a promo code input with an **Apply** button: entering `ROAST10` takes 10% off the subtotal before calculating the 8% tax (so on the starting cart: -$7.20 discount, $64.80 discounted subtotal, $5.18 tax, $69.98 total), and bad codes should show a quick inline error.
 
-## Functional & State Requirements
-- Default initial load presents the **richest populated state**: Step 1 active, realistic cart items pre-loaded, and live order totals immediately rendered (never an empty cart or blank screen).
-- Strict client-side validation prevents advancing from Step 1 or Step 2 with invalid/missing fields, applying `aria-invalid="true"`, `aria-describedby` linked to clear inline error copy, and clearing errors as inputs become valid.
-- Submitting Step 3 transitions to a polished **Order Confirmation** state displaying an order ID, estimated roast-and-ship date, and final itemized receipt.
-
-## Output Contract
-- Return a single self-contained `index.html` with embedded `<style>` and `<script>` (vanilla HTML/CSS/JS only).
-- Do NOT use external CDNs, external fonts, or external image URLs (`http://`/`https://` requests will be blocked during testing). Use thoughtful system font stacks, CSS, and inline `<svg>` / data URIs only.
-- Must look great and have zero horizontal page overflow at both `1440×900` (desktop) and `390×844` (mobile).
-- Wrap the complete file inside a single fenced `` ```html `` code block with no commentary outside it.
+On Step 1 (Shipping), validate that required fields like Full Name and a valid Email (plus address/city/zip) are filled before letting the user click **Continue** — show clear inline error messages when they're missing. Step 2 collects card details and Step 3 lets them review everything and place a mock order with a confirmation screen. Keep everything in one self-contained index.html (vanilla HTML/CSS/JS, no external CDNs or image URLs, inline SVG/Canvas is fine) that works nicely on desktop and mobile, and return it inside a single ```html code block.
