@@ -1339,7 +1339,11 @@
           if (!raw) return createEmptyScoresStore();
           const parsed = JSON.parse(raw);
           if (parsed && typeof parsed === 'object' && parsed.prompts && typeof parsed.prompts === 'object') {
-            return { version: 1, prompts: parsed.prompts };
+            return {
+              version: 1,
+              blind_map_id: parsed.blind_map_id || null,
+              prompts: parsed.prompts
+            };
           }
         } catch (err) {
           console.warn('Failed to parse stored scores:', err);
@@ -1347,18 +1351,91 @@
         return createEmptyScoresStore();
       }
 
-      function saveScoresToStorage() {
+      const SERVER_SYNC_SUPPORTED = location.protocol === 'http:' || location.protocol === 'https:';
+      let serverSyncTimer = null;
+      let serverClientIp = null;
+
+      async function pushScoresToServer({ keepalive = false } = {}) {
+        if (!SERVER_SYNC_SUPPORTED) return;
+        const payload = buildExportPayload();
+        try {
+          const res = await fetch('/api/rankings', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload),
+            keepalive
+          });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const data = await res.json();
+          if (data && data.ip) serverClientIp = data.ip;
+          const now = new Date();
+          const hh = String(now.getHours()).padStart(2, '0');
+          const mm = String(now.getMinutes()).padStart(2, '0');
+          const ss = String(now.getSeconds()).padStart(2, '0');
+          dom.saveIndicator.textContent = `Saved (${serverClientIp || 'server'}) ${hh}:${mm}:${ss}`;
+        } catch (err) {
+          console.warn('Server ranking sync failed:', err);
+        }
+      }
+
+      async function hydrateFromServer() {
+        if (!SERVER_SYNC_SUPPORTED) return;
+        try {
+          const res = await fetch('/api/rankings', { cache: 'no-store' });
+          if (!res.ok) return;
+          const data = await res.json();
+          if (data && data.ip) serverClientIp = data.ip;
+          const remote = data && data.blind_state;
+          if (remote && typeof remote === 'object' && remote.prompts && typeof remote.prompts === 'object') {
+            const dsMapId = (state.dataset && state.dataset.blind_map_id) || data.blind_map_id || null;
+            if (!dsMapId || !remote.blind_map_id || remote.blind_map_id === dsMapId) {
+              state.scoresStore = {
+                version: 1,
+                blind_map_id: remote.blind_map_id || dsMapId,
+                prompts: remote.prompts
+              };
+              try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(state.scoresStore));
+              } catch (_) {}
+              dom.saveIndicator.textContent = `Synced (${serverClientIp || 'server'})`;
+              renderAll();
+            }
+          } else if (serverClientIp) {
+            dom.saveIndicator.textContent = `Ready (${serverClientIp})`;
+          }
+        } catch (_) {}
+      }
+
+      function saveScoresToStorage({ immediate = false } = {}) {
         try {
           localStorage.setItem(STORAGE_KEY, JSON.stringify(state.scoresStore));
           const now = new Date();
           const hh = String(now.getHours()).padStart(2, '0');
           const mm = String(now.getMinutes()).padStart(2, '0');
           const ss = String(now.getSeconds()).padStart(2, '0');
-          dom.saveIndicator.textContent = `Saved ${hh}:${mm}:${ss}`;
+          dom.saveIndicator.textContent = SERVER_SYNC_SUPPORTED
+            ? `Saving (${serverClientIp || 'server'})...`
+            : `Saved locally ${hh}:${mm}:${ss}`;
         } catch (err) {
           dom.saveIndicator.textContent = 'Storage save failed';
         }
+        if (SERVER_SYNC_SUPPORTED) {
+          clearTimeout(serverSyncTimer);
+          if (immediate) {
+            pushScoresToServer();
+          } else {
+            serverSyncTimer = setTimeout(() => pushScoresToServer(), 250);
+          }
+        }
       }
+
+      window.addEventListener('pagehide', () => {
+        if (serverSyncTimer) {
+          clearTimeout(serverSyncTimer);
+          serverSyncTimer = null;
+          pushScoresToServer({ keepalive: true });
+        }
+      });
 
       function getPromptState(promptId) {
         if (!state.scoresStore.prompts[promptId]) {
@@ -2083,6 +2160,7 @@ python3 bench.py serve</pre>
           }
           const data = await res.json();
           applyDataset(data);
+          await hydrateFromServer();
         } catch (err) {
           state.dataset = null;
           state.loadError = err && err.message ? err.message : String(err);

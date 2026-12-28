@@ -26,6 +26,24 @@ def _fmt(val: float | None) -> str:
     return f"{val:.2f}" if val is not None else "—"
 
 
+def _iter_user_submissions(scores_data: dict[str, Any]) -> list[tuple[str, dict[str, Any], str | None]]:
+    """Support both single-user scores.json and multi-IP user_rankings.json."""
+    users_by_ip = scores_data.get("users_by_ip")
+    if isinstance(users_by_ip, dict):
+        subs: list[tuple[str, dict[str, Any], str | None]] = []
+        for ip, udata in sorted(users_by_ip.items()):
+            if not isinstance(udata, dict):
+                continue
+            bstate = udata.get("blind_state")
+            if isinstance(bstate, dict) and isinstance(bstate.get("prompts"), dict):
+                subs.append((ip, bstate["prompts"], bstate.get("blind_map_id") or udata.get("blind_map_id")))
+        return subs
+    prompts_obj = scores_data.get("prompts")
+    if isinstance(prompts_obj, dict):
+        return [("local", prompts_obj, scores_data.get("blind_map_id"))]
+    return []
+
+
 def compute_rankings(scores_path: Path, blind_map_path: Path) -> dict[str, Any]:
     scores_data = read_json(scores_path)
     blind_data = read_json(blind_map_path)
@@ -34,18 +52,18 @@ def compute_rankings(scores_path: Path, blind_map_path: Path) -> dict[str, Any]:
     if not isinstance(blind_data, dict):
         raise FileNotFoundError(f"Could not read blind map JSON at {blind_map_path}")
 
-    scores_map_id = scores_data.get("blind_map_id")
     blind_map_id = blind_data.get("blind_map_id")
-    if scores_map_id and blind_map_id and scores_map_id != blind_map_id:
-        raise ValueError(
-            f"Blind-map mismatch: scores file was recorded against blind_map_id={scores_map_id!r}, "
-            f"but {blind_map_path} has blind_map_id={blind_map_id!r}. "
-            "Pass the matching --blind-map or re-score against the current review-data.json."
-        )
+    submissions = _iter_user_submissions(scores_data)
+    if not submissions:
+        scores_map_id = scores_data.get("blind_map_id")
+        if scores_map_id and blind_map_id and scores_map_id != blind_map_id:
+            raise ValueError(
+                f"Blind-map mismatch: scores file was recorded against blind_map_id={scores_map_id!r}, "
+                f"but {blind_map_path} has blind_map_id={blind_map_id!r}."
+            )
 
     prompts_by_id = {p.id: p for p in load_prompts()}
     blind_prompts = blind_data.get("prompts") or {}
-    scored_prompts = scores_data.get("prompts") or {}
 
     stats: dict[str, dict[str, Any]] = defaultdict(
         lambda: {
@@ -57,70 +75,86 @@ def compute_rankings(scores_path: Path, blind_map_path: Path) -> dict[str, Any]:
             "pair_losses": 0,
             "pair_ties": 0,
             "scored_prompts": 0,
+            "voters": set(),
             "notes": [],
         }
     )
 
     per_prompt_results: dict[str, dict[str, Any]] = {}
 
-    for prompt_id, pdata in scored_prompts.items():
-        if not isinstance(pdata, dict):
-            continue
-        mapping = blind_prompts.get(prompt_id) or {}
-        cat = prompts_by_id[prompt_id].category if prompt_id in prompts_by_id else "unknown"
+    for voter_id, scored_prompts, sub_map_id in submissions:
+        if sub_map_id and blind_map_id and sub_map_id != blind_map_id:
+            raise ValueError(
+                f"Blind-map mismatch for voter {voter_id!r}: recorded against blind_map_id={sub_map_id!r}, "
+                f"but {blind_map_path} has blind_map_id={blind_map_id!r}. "
+                "Pass the matching --blind-map or re-score against the current review-data.json."
+            )
 
-        winner_blind = pdata.get("winner")
-        winner_model = mapping.get(winner_blind) if winner_blind else None
-        if winner_model:
-            stats[winner_model]["prompt_wins"] += 1
-
-        unblinded_scores: dict[str, Any] = {}
-        for blind_id, entry in (pdata.get("scores") or {}).items():
-            model = mapping.get(blind_id)
-            if not model or not isinstance(entry, dict):
+        for prompt_id, pdata in scored_prompts.items():
+            if not isinstance(pdata, dict):
                 continue
-            unblinded_scores[model] = entry
-            has_any = False
-            for axis in AXES:
-                val = entry.get(axis)
-                if isinstance(val, (int, float)) and val > 0:
-                    stats[model]["axes"][axis].append(float(val))
-                    has_any = True
-            if has_any:
-                stats[model]["scored_prompts"] += 1
-            overall = entry.get("overall")
-            if isinstance(overall, (int, float)) and overall > 0:
-                if cat == "web":
-                    stats[model]["web_overall"].append(float(overall))
-                elif cat == "flutter":
-                    stats[model]["flutter_overall"].append(float(overall))
-            note = str(entry.get("notes") or "").strip()
-            if note:
-                stats[model]["notes"].append({"prompt_id": prompt_id, "note": note})
+            mapping = blind_prompts.get(prompt_id) or {}
+            cat = prompts_by_id[prompt_id].category if prompt_id in prompts_by_id else "unknown"
 
-        for vote in pdata.get("pairwise_votes") or []:
-            if not isinstance(vote, dict):
-                continue
-            ma = mapping.get(vote.get("a"))
-            mb = mapping.get(vote.get("b"))
-            w = vote.get("winner")
-            if not ma or not mb:
-                continue
-            if w == vote.get("a"):
-                stats[ma]["pair_wins"] += 1
-                stats[mb]["pair_losses"] += 1
-            elif w == vote.get("b"):
-                stats[mb]["pair_wins"] += 1
-                stats[ma]["pair_losses"] += 1
-            elif w == "tie":
-                stats[ma]["pair_ties"] += 1
-                stats[mb]["pair_ties"] += 1
+            winner_blind = pdata.get("winner")
+            winner_model = mapping.get(winner_blind) if winner_blind else None
+            if winner_model:
+                stats[winner_model]["prompt_wins"] += 1
+                stats[winner_model]["voters"].add(voter_id)
 
-        per_prompt_results[prompt_id] = {
-            "category": cat,
-            "winner": winner_model,
-            "scores": unblinded_scores,
-        }
+            unblinded_scores: dict[str, Any] = {}
+            for blind_id, entry in (pdata.get("scores") or {}).items():
+                model = mapping.get(blind_id)
+                if not model or not isinstance(entry, dict):
+                    continue
+                unblinded_scores[model] = entry
+                has_any = False
+                for axis in AXES:
+                    val = entry.get(axis)
+                    if isinstance(val, (int, float)) and val > 0:
+                        stats[model]["axes"][axis].append(float(val))
+                        has_any = True
+                if has_any:
+                    stats[model]["scored_prompts"] += 1
+                    stats[model]["voters"].add(voter_id)
+                overall = entry.get("overall")
+                if isinstance(overall, (int, float)) and overall > 0:
+                    if cat == "web":
+                        stats[model]["web_overall"].append(float(overall))
+                    elif cat == "flutter":
+                        stats[model]["flutter_overall"].append(float(overall))
+                note = str(entry.get("notes") or "").strip()
+                if note:
+                    stats[model]["notes"].append({"voter": voter_id, "prompt_id": prompt_id, "note": note})
+
+            for vote in pdata.get("pairwise_votes") or []:
+                if not isinstance(vote, dict):
+                    continue
+                ma = mapping.get(vote.get("a"))
+                mb = mapping.get(vote.get("b"))
+                w = vote.get("winner")
+                if not ma or not mb:
+                    continue
+                stats[ma]["voters"].add(voter_id)
+                stats[mb]["voters"].add(voter_id)
+                if w == vote.get("a"):
+                    stats[ma]["pair_wins"] += 1
+                    stats[mb]["pair_losses"] += 1
+                elif w == vote.get("b"):
+                    stats[mb]["pair_wins"] += 1
+                    stats[ma]["pair_losses"] += 1
+                elif w == "tie":
+                    stats[ma]["pair_ties"] += 1
+                    stats[mb]["pair_ties"] += 1
+
+            p_res = per_prompt_results.setdefault(
+                prompt_id, {"category": cat, "winner": None, "winners_by_voter": {}, "scores": {}}
+            )
+            if winner_model:
+                p_res["winners_by_voter"][voter_id] = winner_model
+                p_res["winner"] = winner_model
+            if unblinded_scores:
+                p_res["scores"][voter_id] = unblinded_scores
 
     summary_data = read_json(DEFAULT_SUMMARY_JSON)
     auto_models = summary_data.get("models") if isinstance(summary_data, dict) else {}
@@ -136,6 +170,7 @@ def compute_rankings(scores_path: Path, blind_map_path: Path) -> dict[str, Any]:
         leaderboard.append(
             {
                 "model": model,
+                "unique_voters": len(s["voters"]),
                 "scored_prompts": s["scored_prompts"],
                 "auto_total_avg": auto_m.get("avg_total") if isinstance(auto_m, dict) else None,
                 "auto_ui_avg": auto_m.get("avg_ui") if isinstance(auto_m, dict) else None,
@@ -169,6 +204,7 @@ def compute_rankings(scores_path: Path, blind_map_path: Path) -> dict[str, Any]:
         "generated_at": utc_now_iso(),
         "scores_file": str(scores_path),
         "blind_map_file": str(blind_map_path),
+        "unique_voters": len(submissions),
         "leaderboard": leaderboard,
         "per_prompt": per_prompt_results,
     }
@@ -179,7 +215,7 @@ def render_markdown(data: dict[str, Any]) -> str:
     lines = [
         "# UI Model Benchmark — Final Unblinded Rankings",
         "",
-        f"Generated: `{data['generated_at']}` · Ranked models: {len(lb)}",
+        f"Generated: `{data['generated_at']}` · Ranked models: {len(lb)} · Unique voters: {data.get('unique_voters', 1)}",
         "",
     ]
     if not lb:
