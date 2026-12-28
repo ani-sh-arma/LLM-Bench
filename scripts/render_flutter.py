@@ -35,6 +35,7 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument("--model", help="Render only this model slug under runs/<slug>")
     parser.add_argument("--prompt", help="Render only these prompt IDs (comma-separated)")
+    parser.add_argument("--subdir", default=None, help="Optional run subdirectory (e.g. 'repair') containing main.dart")
     parser.add_argument(
         "--overwrite",
         action="store_true",
@@ -68,7 +69,10 @@ def is_cached_run(run_dir: Path) -> bool:
 
 
 def discover_runs(
-    runs_root: Path, model_filter: str | None, prompt_filter: str | None
+    runs_root: Path,
+    model_filter: str | None,
+    prompt_filter: str | None,
+    subdir: str | None = None,
 ) -> list[tuple[str, str, Path, Path]]:
     if not runs_root.is_dir():
         return []
@@ -86,9 +90,10 @@ def discover_runs(
             prompt = prompt_dir.name
             if prompt_set is not None and prompt not in prompt_set:
                 continue
-            main_dart = prompt_dir / "main.dart"
+            target_dir = prompt_dir / subdir if subdir else prompt_dir
+            main_dart = target_dir / "main.dart"
             if main_dart.is_file():
-                discovered.append((model, prompt, prompt_dir, main_dart))
+                discovered.append((model, prompt, target_dir, main_dart))
     return discovered
 
 
@@ -280,8 +285,8 @@ def main() -> int:
 
     root_dir = Path(__file__).resolve().parent.parent
     runs_root = root_dir / "runs"
-    checks_dir = root_dir / "checks"
-    runs = discover_runs(runs_root, args.model, args.prompt)
+    checks_dirs = [root_dir / "checks", root_dir / "perturbations" / "checks"]
+    runs = discover_runs(runs_root, args.model, args.prompt, args.subdir)
     if not runs:
         print("No matching Flutter runs (with main.dart) found under runs/.")
         return 0
@@ -315,8 +320,8 @@ def main() -> int:
             runner_main.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(main_dart, runner_main)
 
-            check_src = checks_dir / f"{prompt}.json"
-            if check_src.is_file():
+            check_src = next((d / f"{prompt}.json" for d in checks_dirs if (d / f"{prompt}.json").is_file()), None)
+            if check_src is not None:
                 shutil.copyfile(check_src, runner_check)
             elif runner_check.exists():
                 runner_check.unlink()

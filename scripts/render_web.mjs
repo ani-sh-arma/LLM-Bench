@@ -7,7 +7,10 @@ import { parseArgs } from 'node:util';
 
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
 const ROOT_DIR = path.resolve(SCRIPT_DIR, '..');
-const CHECKS_DIR = path.join(ROOT_DIR, 'checks');
+const CHECKS_DIRS = [
+  path.join(ROOT_DIR, 'checks'),
+  path.join(ROOT_DIR, 'perturbations', 'checks'),
+];
 
 const MAX_ERRORS = 50;
 const SETTLE_DELAY_MS = 350;
@@ -26,6 +29,7 @@ function printHelp() {
 Options:
   --model <slug>       Render only this model under runs/<slug>
   --prompt <id>        Render only these prompt IDs (comma-separated)
+  --subdir <name>      Optional run subdirectory (e.g. "repair") containing index.html
   --overwrite          Re-render even if web-report.json is ok and screenshots exist
   --allow-network      Allow external http(s):// and ws(s):// requests (default: false)
   --timeout <ms>       Navigation/screenshot timeout in milliseconds (default: 30000)
@@ -43,15 +47,17 @@ async function exists(targetPath) {
 }
 
 async function loadCheckSpec(promptId) {
-  const checkPath = path.join(CHECKS_DIR, `${promptId}.json`);
-  if (!(await exists(checkPath))) {
-    return null;
+  for (const dir of CHECKS_DIRS) {
+    const checkPath = path.join(dir, `${promptId}.json`);
+    if (await exists(checkPath)) {
+      try {
+        return JSON.parse(await fs.readFile(checkPath, 'utf8'));
+      } catch {
+        return null;
+      }
+    }
   }
-  try {
-    return JSON.parse(await fs.readFile(checkPath, 'utf8'));
-  } catch {
-    return null;
-  }
+  return null;
 }
 
 async function isCachedRun(runDir) {
@@ -76,7 +82,7 @@ async function isCachedRun(runDir) {
   }
 }
 
-async function discoverRuns(runsRoot, modelFilter, promptFilter) {
+async function discoverRuns(runsRoot, modelFilter, promptFilter, subdir = null) {
   if (!(await exists(runsRoot))) {
     return [];
   }
@@ -108,7 +114,8 @@ async function discoverRuns(runsRoot, modelFilter, promptFilter) {
       .sort();
 
     for (const prompt of prompts) {
-      const runDir = path.join(modelDir, prompt);
+      const baseRunDir = path.join(modelDir, prompt);
+      const runDir = subdir ? path.join(baseRunDir, subdir) : baseRunDir;
       const indexPath = path.join(runDir, 'index.html');
       if (await exists(indexPath)) {
         discovered.push({ model, prompt, runDir, indexPath });
@@ -680,6 +687,104 @@ async function captureViewport({
         (img) => !img.complete || img.naturalWidth === 0
       ).length;
 
+      // Built-in WCAG 2.1 Accessibility & Semantic Audit
+      const parseRgba = (str) => {
+        const m = String(str || '').match(/rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)(?:\s*,\s*([\d.]+))?\s*\)/i);
+        if (!m) return null;
+        return { r: Number(m[1]), g: Number(m[2]), b: Number(m[3]), a: m[4] === undefined ? 1 : Number(m[4]) };
+      };
+      const relLum = ({ r, g, b }) => {
+        const lin = [r, g, b].map((c) => {
+          const s = c / 255;
+          return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+        });
+        return 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2];
+      };
+      const contrastRatio = (fg, bg) => {
+        const l1 = relLum(fg);
+        const l2 = relLum(bg);
+        return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+      };
+      const effectiveBg = (el) => {
+        let cur = el;
+        while (cur && cur !== document) {
+          const c = parseRgba(getComputedStyle(cur).backgroundColor);
+          if (c && c.a > 0.85) return c;
+          cur = cur.parentElement;
+        }
+        return { r: 255, g: 255, b: 255, a: 1 };
+      };
+
+      const hasLang = Boolean((document.documentElement.getAttribute('lang') || '').trim());
+      const hasTitle = Boolean((document.title || '').trim());
+      const hasMainLandmark = Boolean(document.querySelector('main, [role="main"]'));
+      const hasHeading = Boolean(document.querySelector('h1, h2'));
+
+      const missingAlt = Array.from(document.querySelectorAll('img')).filter(
+        (img) => img.getAttribute('alt') === null
+      ).length;
+
+      const unlabeledInputs = Array.from(
+        document.querySelectorAll('input:not([type="hidden"]):not([type="button"]):not([type="submit"]), select, textarea')
+      ).filter((el) => {
+        const id = el.id;
+        const hasFor = id ? Boolean(document.querySelector(`label[for="${CSS.escape(id)}"]`)) : false;
+        const hasWrap = Boolean(el.closest('label'));
+        const hasAria = Boolean(el.getAttribute('aria-label') || el.getAttribute('aria-labelledby') || el.getAttribute('title'));
+        return !(hasFor || hasWrap || hasAria);
+      }).length;
+
+      const unlabeledButtons = Array.from(
+        document.querySelectorAll('button, a[href], [role="button"]')
+      ).filter((el) => {
+        const txt = (el.innerText || el.textContent || '').trim();
+        const aria = (el.getAttribute('aria-label') || el.getAttribute('title') || '').trim();
+        return !txt && !aria;
+      }).length;
+
+      const idSeen = new Set();
+      let duplicateIds = 0;
+      document.querySelectorAll('[id]').forEach((el) => {
+        const id = el.id;
+        if (!id) return;
+        if (idSeen.has(id)) duplicateIds++;
+        else idSeen.add(id);
+      });
+
+      let lowContrastCount = 0;
+      const textEls = Array.from(document.querySelectorAll('h1,h2,h3,h4,p,span,a,button,label,td,th,li')).slice(0, 80);
+      for (const el of textEls) {
+        const st = getComputedStyle(el);
+        if (st.display === 'none' || st.visibility === 'hidden' || Number(st.opacity) < 0.2) continue;
+        const ownText = Array.from(el.childNodes)
+          .filter((n) => n.nodeType === 3)
+          .map((n) => n.textContent.trim())
+          .join('');
+        if (!ownText) continue;
+        const fg = parseRgba(st.color);
+        const bg = effectiveBg(el);
+        if (!fg || !bg || fg.a < 0.5) continue;
+        const fontSize = parseFloat(st.fontSize) || 14;
+        const isBold = Number(st.fontWeight) >= 700 || st.fontWeight === 'bold';
+        const isLarge = fontSize >= 24 || (fontSize >= 18.66 && isBold);
+        const minRatio = isLarge ? 3.0 : 4.5;
+        if (contrastRatio(fg, bg) < minRatio) {
+          lowContrastCount++;
+        }
+      }
+
+      const a11yIssues = [];
+      let a11yScore = 100;
+      if (!hasLang) { a11yScore -= 8; a11yIssues.push('Missing <html lang>'); }
+      if (!hasTitle) { a11yScore -= 5; a11yIssues.push('Missing <title>'); }
+      if (!hasMainLandmark) { a11yScore -= 10; a11yIssues.push('Missing <main> landmark'); }
+      if (!hasHeading) { a11yScore -= 7; a11yIssues.push('Missing <h1>/<h2> heading'); }
+      if (missingAlt > 0) { a11yScore -= Math.min(15, missingAlt * 5); a11yIssues.push(`${missingAlt} <img> missing alt`); }
+      if (unlabeledInputs > 0) { a11yScore -= Math.min(20, unlabeledInputs * 6); a11yIssues.push(`${unlabeledInputs} unlabeled form control(s)`); }
+      if (unlabeledButtons > 0) { a11yScore -= Math.min(15, unlabeledButtons * 5); a11yIssues.push(`${unlabeledButtons} unlabeled button/link(s)`); }
+      if (duplicateIds > 0) { a11yScore -= Math.min(10, duplicateIds * 5); a11yIssues.push(`${duplicateIds} duplicate id(s)`); }
+      if (lowContrastCount > 0) { a11yScore -= Math.min(20, lowContrastCount * 4); a11yIssues.push(`${lowContrastCount} low-contrast text sample(s)`); }
+
       return {
         viewport: {
           width: vp.width,
@@ -690,6 +795,19 @@ async function captureViewport({
           overflowPx,
         },
         brokenImages,
+        a11y: {
+          score: Math.max(0, a11yScore),
+          hasLang,
+          hasTitle,
+          hasMainLandmark,
+          hasHeading,
+          missingAlt,
+          unlabeledInputs,
+          unlabeledButtons,
+          duplicateIds,
+          lowContrastCount,
+          issues: a11yIssues,
+        },
       };
     }, viewportSize);
 
@@ -712,6 +830,7 @@ async function main() {
       options: {
         model: { type: 'string' },
         prompt: { type: 'string' },
+        subdir: { type: 'string' },
         overwrite: { type: 'boolean', default: false },
         'allow-network': { type: 'boolean', default: false },
         timeout: { type: 'string', default: '30000' },
@@ -738,9 +857,10 @@ async function main() {
 
   const allowNetwork = Boolean(values['allow-network']);
   const overwrite = Boolean(values.overwrite);
+  const subdir = values.subdir ? String(values.subdir).trim() : null;
   const runsRoot = path.join(ROOT_DIR, 'runs');
 
-  const runs = await discoverRuns(runsRoot, values.model, values.prompt);
+  const runs = await discoverRuns(runsRoot, values.model, values.prompt, subdir);
   if (runs.length === 0) {
     console.log('No matching web runs (with index.html) found under runs/.');
     return;
@@ -882,6 +1002,7 @@ async function main() {
         blockedRequests: Array.from(diagnostics.blockedRequests),
         failedRequests: Array.from(diagnostics.failedRequests),
         brokenImages,
+        a11y: desktopMetrics?.a11y ?? null,
         screenshots: { ...SCREENSHOT_PATHS },
         checks: {
           initial: checkSummary.initialResults,
