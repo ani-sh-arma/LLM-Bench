@@ -1,0 +1,97 @@
+{
+  "id": "cf-flutter-07-sourdough-calc",
+  "base_id": "flutter-07-sourdough-calc",
+  "category": "flutter",
+  "initial_checks": [
+    {
+      "name": "brand_present",
+      "type": "text_all",
+      "patterns": ["LevainLab"]
+    },
+    {
+      "name": "no_base_brand_leak",
+      "type": "text_absent",
+      "patterns": ["CrumbLab"]
+    },
+    {
+      "name": "default_formula_weights",
+      "type": "text_all",
+      "patterns": ["800", "150", "25"]
+    },
+    {
+      "name": "default_flour_and_total_dough",
+      "type": "text_any",
+      "patterns": ["1975", "1,975"]
+    },
+    {
+      "name": "default_hydration_and_style",
+      "type": "text_any",
+      "patterns": ["80%", "80 %", "Open Crumb"]
+    },
+    {
+      "name": "hydration_gauge_graphic",
+      "type": "has_graphics",
+      "count": 1
+    },
+    {
+      "name": "interactive_controls",
+      "type": "min_controls",
+      "count": 4
+    }
+  ],
+  "logic_probes": [
+    {
+      "name": "slider_max_hydration_ciabatta",
+      "action": {
+        "type": "adjust_slider",
+        "index": 0,
+        "fraction": 1.0
+      },
+      "expect": {
+        "type": "text_any",
+        "patterns": ["95%", "95 %", "950", "2125", "2,125", "Ciabatta"]
+      }
+    },
+    {
+      "name": "slider_min_hydration_stiff",
+      "action": {
+        "type": "adjust_slider",
+        "index": 0,
+        "fraction": 0.0
+      },
+      "expect": {
+        "type": "text_any",
+        "patterns": ["55%", "55 %", "550", "1725", "1,725", "Stiff"]
+      }
+    },
+    {
+      "name": "scale_one_loaf",
+      "reset": true,
+      "action": {
+        "type": "click_text",
+        "patterns": ["1 Loaf", "1 loaf", "1x"]
+      },
+      "expect": {
+        "type": "text_any",
+        "patterns": ["987.5", "400", "75", "12.5"]
+      }
+    },
+    {
+      "name": "scale_four_loaves",
+      "reset": true,
+      "action": {
+        "type": "click_text",
+        "patterns": ["4 Loaves", "4 loaves", "4x"]
+      },
+      "expect": {
+        "type": "text_any",
+        "patterns": ["3950", "3,950", "2000", "2,000", "1600", "1,600"]
+      }
+    }
+  ],
+  "human_rubric_focus": [
+    "Default 2-loaf formula is exact: 1000g flour, 800g water (80%), 150g starter (15%), 25g salt (2.5%), 1975g total dough.",
+    "Hydration slider spans 55%-95% and loaf selector scales cleanly across 1 Loaf (987.5g), 2 Loaves (1975g), and 4 Loaves (3950g).",
+    "CustomPaint hydration gauge transitions cleanly across Stiff (<65%), Classic (65-74%), Open Crumb (75-84%), and Ciabatta (85-95%)."
+  ]
+}

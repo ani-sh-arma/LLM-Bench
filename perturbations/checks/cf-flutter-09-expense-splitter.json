@@ -1,0 +1,76 @@
+{
+  "id": "cf-flutter-09-expense-splitter",
+  "base_id": "flutter-09-expense-splitter",
+  "category": "flutter",
+  "initial_checks": [
+    {
+      "name": "brand_and_travelers_present",
+      "type": "text_all",
+      "patterns": ["SplitNest", "Mina", "Ravi", "Zoe"]
+    },
+    {
+      "name": "no_base_brand_leak",
+      "type": "text_absent",
+      "patterns": ["TripPot"]
+    },
+    {
+      "name": "seeded_expenses_present",
+      "type": "text_all",
+      "patterns": ["Airbnb", "Car Rental", "Groceries", "Fuel"]
+    },
+    {
+      "name": "computed_totals_and_balances_visible",
+      "type": "text_all",
+      "patterns": ["600", "200", "220", "50", "170"]
+    },
+    {
+      "name": "interactive_controls",
+      "type": "min_controls",
+      "count": 3
+    }
+  ],
+  "logic_probes": [
+    {
+      "name": "open_add_expense_form",
+      "action": {
+        "type": "click_text",
+        "patterns": ["Add Expense"]
+      },
+      "expect": {
+        "type": "text_any",
+        "patterns": ["Amount", "Paid by", "Description", "Title", "Save"]
+      }
+    },
+    {
+      "name": "enter_expense_title",
+      "action": {
+        "type": "fill_input",
+        "match": "title",
+        "index": 0,
+        "value": "Toll Pass"
+      },
+      "expect": {
+        "type": "text_any",
+        "patterns": ["Toll Pass"]
+      }
+    },
+    {
+      "name": "submit_new_expense",
+      "action": {
+        "type": "fill_and_submit",
+        "match": "amount",
+        "index": 0,
+        "value": "90",
+        "submit_patterns": ["Save", "Add", "Split"]
+      },
+      "expect": {
+        "type": "text_changed"
+      }
+    }
+  ],
+  "human_rubric_focus": [
+    "Initial 3-person math is exact: $600 total, $200 per person, net balances Mina +$220, Ravi -$50, Zoe -$170, settlements Zoe pays Mina $170 and Ravi pays Mina $50.",
+    "Positive vs negative balances are visually scannable at a glance without cluttering the ledger.",
+    "Add Expense sheet/form validates cleanly and recalculates balances, totals, and settlements live upon saving."
+  ]
+}

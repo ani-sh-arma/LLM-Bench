@@ -1,0 +1,71 @@
+{
+  "id": "cf-flutter-24-2048-puzzle",
+  "base_id": "flutter-24-2048-puzzle",
+  "category": "flutter",
+  "initial_checks": [
+    {
+      "name": "shows_score_and_best_cards",
+      "type": "text_all",
+      "patterns": ["Score", "Best"]
+    },
+    {
+      "name": "no_base_brand_leak",
+      "type": "text_absent",
+      "patterns": ["Tile2048"]
+    },
+    {
+      "name": "shows_starter_board_tiles",
+      "type": "text_all",
+      "patterns": ["16", "8", "4", "2"]
+    },
+    {
+      "name": "has_directional_controls",
+      "type": "text_all",
+      "patterns": ["Left", "Right", "Up", "Down"]
+    },
+    {
+      "name": "has_new_game_button",
+      "type": "text_any",
+      "patterns": ["New Game", "Reset"]
+    }
+  ],
+  "logic_probes": [
+    {
+      "name": "slide_right_merges_for_60",
+      "action": {
+        "type": "click_text",
+        "patterns": ["Right"]
+      },
+      "expect": {
+        "type": "text_all",
+        "patterns": ["60", "32"]
+      }
+    },
+    {
+      "name": "slide_down_merges_fours_after_right",
+      "action": {
+        "type": "click_text",
+        "patterns": ["Down"]
+      },
+      "expect": {
+        "type": "text_any",
+        "patterns": ["68"]
+      }
+    },
+    {
+      "name": "new_game_resets_score",
+      "action": {
+        "type": "click_text",
+        "patterns": ["New Game"]
+      },
+      "expect": {
+        "type": "text_changed"
+      }
+    }
+  ],
+  "human_rubric_focus": [
+    "Starter board matches [4,4,8,8] / [0,2,0,2] / [16,16,0,4] / [2,0,4,0] with Score 0 and Best 0.",
+    "Tapping Right merges 4+4->8, 8+8->16, 2+2->4, and 16+16->32 in a single pass with zero double-merging, gaining exactly +60 points.",
+    "New Game resets the board to the deterministic starter layout with Score 0 while preserving Best, and both swipe gestures and directional buttons work cleanly."
+  ]
+}

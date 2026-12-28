@@ -14,6 +14,8 @@ from typing import Any
 ROOT_DIR = Path(__file__).resolve().parent.parent
 PROMPTS_DIR = ROOT_DIR / "prompts"
 CHECKS_DIR = ROOT_DIR / "checks"
+PERTURBATIONS_PROMPTS_DIR = ROOT_DIR / "perturbations" / "prompts"
+PERTURBATIONS_CHECKS_DIR = ROOT_DIR / "perturbations" / "checks"
 CONFIG_DIR = ROOT_DIR / "config"
 RUNS_DIR = ROOT_DIR / "runs"
 RESULTS_DIR = ROOT_DIR / "results"
@@ -38,6 +40,8 @@ class PromptSpec:
     code_lang: str
     body: str
     path: Path
+    suite: str = "core"
+    base_id: str | None = None
 
     @property
     def viewports(self) -> list[str]:
@@ -101,30 +105,41 @@ def load_prompts(
     prompt_ids: list[str] | None = None,
     skill: str | None = None,
     limit: int | None = None,
+    suite: str = "core",
 ) -> list[PromptSpec]:
-    """Load and filter all prompt specs from prompts/*.md."""
-    if not PROMPTS_DIR.is_dir():
+    """Load and filter prompt specs from prompts/*.md and/or perturbations/prompts/*.md."""
+    suite_norm = (suite or "core").lower()
+    dirs: list[tuple[str, Path]] = []
+    if suite_norm in ("core", "all") and PROMPTS_DIR.is_dir():
+        dirs.append(("core", PROMPTS_DIR))
+    if suite_norm in ("counterfactual", "all") and PERTURBATIONS_PROMPTS_DIR.is_dir():
+        dirs.append(("counterfactual", PERTURBATIONS_PROMPTS_DIR))
+    if not dirs:
         return []
+
     specs: list[PromptSpec] = []
     required = ("id", "title", "category", "skill", "difficulty", "expected_file", "code_lang")
-    for path in sorted(PROMPTS_DIR.glob("*.md")):
-        meta, body = parse_frontmatter(path.read_text(encoding="utf-8"), path)
-        missing = [k for k in required if not meta.get(k)]
-        if missing:
-            raise ValueError(f"Prompt {path} missing frontmatter keys: {', '.join(missing)}")
-        specs.append(
-            PromptSpec(
-                id=meta["id"],
-                title=meta["title"],
-                category=meta["category"].lower(),
-                skill=meta["skill"],
-                difficulty=meta["difficulty"].lower(),
-                expected_file=meta["expected_file"],
-                code_lang=meta["code_lang"].lower(),
-                body=body,
-                path=path,
+    for suite_name, directory in dirs:
+        for path in sorted(directory.glob("*.md")):
+            meta, body = parse_frontmatter(path.read_text(encoding="utf-8"), path)
+            missing = [k for k in required if not meta.get(k)]
+            if missing:
+                raise ValueError(f"Prompt {path} missing frontmatter keys: {', '.join(missing)}")
+            specs.append(
+                PromptSpec(
+                    id=meta["id"],
+                    title=meta["title"],
+                    category=meta["category"].lower(),
+                    skill=meta["skill"],
+                    difficulty=meta["difficulty"].lower(),
+                    expected_file=meta["expected_file"],
+                    code_lang=meta["code_lang"].lower(),
+                    body=body,
+                    path=path,
+                    suite=suite_name,
+                    base_id=meta.get("base_id") or None,
+                )
             )
-        )
     if category:
         cat = category.lower()
         specs = [s for s in specs if s.category == cat]
@@ -144,9 +159,12 @@ def load_prompts(
 
 
 def load_check_spec(prompt_id: str) -> dict[str, Any] | None:
-    """Load quantifiable check spec from checks/<prompt_id>.json if present."""
-    data = read_json(CHECKS_DIR / f"{prompt_id}.json")
-    return data if isinstance(data, dict) else None
+    """Load quantifiable check spec from checks/ or perturbations/checks/ if present."""
+    for directory in (CHECKS_DIR, PERTURBATIONS_CHECKS_DIR):
+        data = read_json(directory / f"{prompt_id}.json")
+        if isinstance(data, dict):
+            return data
+    return None
 
 
 def load_models_config(config_path: Path | None = None) -> dict[str, dict[str, Any]]:
@@ -263,9 +281,12 @@ def save_run_artifact(
     meta: dict[str, Any],
     *,
     reasoning_text: str | None = None,
+    subdir: str | None = None,
 ) -> tuple[Path, bool, str]:
     """Write raw.md, optional reasoning.md, extracted artifact (if found), and meta.json."""
     run_dir = RUNS_DIR / model_slug / prompt.id
+    if subdir:
+        run_dir = run_dir / subdir
     run_dir.mkdir(parents=True, exist_ok=True)
     (run_dir / "raw.md").write_text(raw_text, encoding="utf-8")
 

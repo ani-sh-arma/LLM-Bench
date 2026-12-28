@@ -1,0 +1,96 @@
+{
+  "id": "cf-web-01-saas-pricing",
+  "base_id": "web-01-saas-pricing",
+  "category": "web",
+  "initial_checks": [
+    {
+      "name": "brand_and_plans",
+      "type": "text_all",
+      "patterns": ["PulseTrace", "Free", "Growth", "Scale"]
+    },
+    {
+      "name": "no_base_brand_leak",
+      "type": "text_absent",
+      "patterns": ["Tracebeam"]
+    },
+    {
+      "name": "default_growth_total",
+      "type": "text_any",
+      "patterns": ["512", "$512", "$512.00"]
+    },
+    {
+      "name": "base_pricing_and_seats_present",
+      "type": "text_all",
+      "patterns": ["64", "Custom", "Priority SLA"]
+    },
+    {
+      "name": "interactive_controls",
+      "type": "min_controls",
+      "count": 6
+    }
+  ],
+  "logic_probes": [
+    {
+      "name": "annual_discount_25pct_math",
+      "action": {
+        "type": "toggle_control",
+        "patterns": ["Annual", "Yearly"]
+      },
+      "expect": {
+        "type": "text_any",
+        "patterns": ["384", "$384", "$384.00", "$48/"]
+      }
+    },
+    {
+      "name": "priority_sla_monthly_math",
+      "reset": true,
+      "action": {
+        "type": "toggle_control",
+        "patterns": ["Priority SLA", "SLA"]
+      },
+      "expect": {
+        "type": "text_any",
+        "patterns": ["563.20", "$563.20", "51.20"]
+      }
+    },
+    {
+      "name": "priority_sla_annual_math",
+      "action": {
+        "type": "toggle_control",
+        "patterns": ["Annual", "Yearly"]
+      },
+      "expect": {
+        "type": "text_any",
+        "patterns": ["422.40", "$422.40", "38.40"]
+      }
+    },
+    {
+      "name": "seat_slider_updates_total",
+      "reset": true,
+      "action": {
+        "type": "adjust_slider",
+        "index": 0,
+        "fraction": 0.8
+      },
+      "expect": {
+        "type": "text_changed"
+      }
+    },
+    {
+      "name": "faq_accordion_expands",
+      "reset": true,
+      "action": {
+        "type": "click_text",
+        "patterns": ["mid-cycle", "span quota", "weekend incidents", "annual invoicing"]
+      },
+      "expect": {
+        "type": "text_changed"
+      }
+    }
+  ],
+  "human_rubric_focus": [
+    "Growth plan defaults to 8 seats at $64/seat/mo ($512/mo), switches to 25% off annual ($48/seat/mo = $384/mo), and applies the +10% Priority SLA multiplier accurately ($563.20 monthly, $422.40 annual).",
+    "Growth plan stands out as recommended and updates live whenever seats, billing cadence, or the Priority SLA checkbox change.",
+    "Feature comparison table stays scannable on mobile without broken alignment, and FAQ items expand smoothly."
+  ]
+}

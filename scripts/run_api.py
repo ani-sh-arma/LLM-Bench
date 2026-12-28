@@ -239,7 +239,7 @@ def _call_openai_compat_stream(
 
 def _call_openai_compat(
     profile: dict[str, Any],
-    prompt_text: str,
+    messages: list[dict[str, str]],
     timeout: int,
     *,
     force_no_stream: bool = False,
@@ -258,7 +258,7 @@ def _call_openai_compat(
 
     payload: dict[str, Any] = {
         "model": profile["model"],
-        "messages": [{"role": "user", "content": prompt_text}],
+        "messages": messages,
     }
     if profile.get("max_tokens") is not None:
         token_key = profile.get("max_tokens_param") or "max_tokens"
@@ -287,7 +287,7 @@ def _call_openai_compat(
         raise
 
 
-def _call_anthropic(profile: dict[str, Any], prompt_text: str, timeout: int) -> ProviderResult:
+def _call_anthropic(profile: dict[str, Any], messages: list[dict[str, str]], timeout: int) -> ProviderResult:
     base_url = str(profile.get("base_url") or "https://api.anthropic.com/v1").rstrip("/")
     url = f"{base_url}/messages"
     api_key = _resolve_api_key(profile)
@@ -303,7 +303,7 @@ def _call_anthropic(profile: dict[str, Any], prompt_text: str, timeout: int) -> 
     payload: dict[str, Any] = {
         "model": profile["model"],
         "max_tokens": int(profile.get("max_tokens") or 16384),
-        "messages": [{"role": "user", "content": prompt_text}],
+        "messages": messages,
     }
     if profile.get("temperature") is not None:
         payload["temperature"] = float(profile["temperature"])
@@ -327,7 +327,7 @@ def _call_anthropic(profile: dict[str, Any], prompt_text: str, timeout: int) -> 
     return ProviderResult(text=text, reasoning=reasoning, usage=usage, finish_reason=finish_reason)
 
 
-def _call_gemini(profile: dict[str, Any], prompt_text: str, timeout: int) -> ProviderResult:
+def _call_gemini(profile: dict[str, Any], messages: list[dict[str, str]], timeout: int) -> ProviderResult:
     base_url = str(profile.get("base_url") or "https://generativelanguage.googleapis.com/v1beta").rstrip("/")
     model_name = urllib.parse.quote(str(profile["model"]), safe="")
     api_key = _resolve_api_key(profile)
@@ -344,8 +344,12 @@ def _call_gemini(profile: dict[str, Any], prompt_text: str, timeout: int) -> Pro
     if profile.get("temperature") is not None:
         gen_config["temperature"] = float(profile["temperature"])
 
+    contents = [
+        {"role": "model" if m.get("role") == "assistant" else "user", "parts": [{"text": str(m.get("content") or "")}]}
+        for m in messages
+    ]
     payload: dict[str, Any] = {
-        "contents": [{"role": "user", "parts": [{"text": prompt_text}]}],
+        "contents": contents,
     }
     if gen_config:
         payload["generationConfig"] = gen_config
@@ -381,9 +385,9 @@ def _call_gemini(profile: dict[str, Any], prompt_text: str, timeout: int) -> Pro
     return ProviderResult(text=text, reasoning=reasoning, usage=usage, finish_reason=finish_reason)
 
 
-def call_provider(
+def call_provider_messages(
     profile: dict[str, Any],
-    prompt_text: str,
+    messages: list[dict[str, str]],
     timeout: int,
     *,
     force_no_stream: bool = False,
@@ -393,16 +397,33 @@ def call_provider(
     if provider == "openai-compat":
         return _call_openai_compat(
             profile,
-            prompt_text,
+            messages,
             timeout,
             force_no_stream=force_no_stream,
             show_progress=show_progress,
         )
     if provider == "anthropic":
-        return _call_anthropic(profile, prompt_text, timeout)
+        return _call_anthropic(profile, messages, timeout)
     if provider == "gemini":
-        return _call_gemini(profile, prompt_text, timeout)
+        return _call_gemini(profile, messages, timeout)
     raise ValueError(f"Unsupported provider {provider!r}. Expected openai-compat, anthropic, or gemini.")
+
+
+def call_provider(
+    profile: dict[str, Any],
+    prompt_text: str,
+    timeout: int,
+    *,
+    force_no_stream: bool = False,
+    show_progress: bool = False,
+) -> ProviderResult:
+    return call_provider_messages(
+        profile,
+        [{"role": "user", "content": prompt_text}],
+        timeout,
+        force_no_stream=force_no_stream,
+        show_progress=show_progress,
+    )
 
 
 def ping_model(model_slug: str, *, config_path: Path | None = None, timeout: int = 45) -> tuple[bool, str]:
@@ -439,6 +460,7 @@ def run_model(
     model_slug: str,
     *,
     config_path: Path | None = None,
+    suite: str = "core",
     category: str | None = None,
     skill: str | None = None,
     prompt_ids: list[str] | None = None,
@@ -460,7 +482,7 @@ def run_model(
         return 2
     profile = models[model_slug]
 
-    prompts = load_prompts(category=category, prompt_ids=prompt_ids, skill=skill, limit=limit)
+    prompts = load_prompts(category=category, prompt_ids=prompt_ids, skill=skill, limit=limit, suite=suite)
     if not prompts:
         print("Error: no matching prompts found in prompts/.", file=sys.stderr)
         return 2
@@ -601,6 +623,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Run one benchmark model sequentially via API.")
     parser.add_argument("model", help="Model slug defined in config/models.json")
     parser.add_argument("--config", type=Path, default=None, help="Path to models.json")
+    parser.add_argument("--suite", choices=["core", "counterfactual", "all"], default="core", help="Prompt suite to run")
     parser.add_argument("--category", choices=["web", "flutter"], default=None, help="Run only one category")
     parser.add_argument("--skill", default=None, help="Run only prompts matching a skill tag")
     parser.add_argument("--prompts", default=None, help="Comma-separated prompt IDs to run")
@@ -619,6 +642,7 @@ def main(argv: list[str] | None = None) -> int:
         return run_model(
             args.model,
             config_path=args.config,
+            suite=args.suite,
             category=args.category,
             skill=args.skill,
             prompt_ids=prompt_ids,

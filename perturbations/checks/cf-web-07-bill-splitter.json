@@ -1,0 +1,73 @@
+{
+  "id": "cf-web-07-bill-splitter",
+  "base_id": "web-07-bill-splitter",
+  "category": "web",
+  "initial_checks": [
+    {
+      "name": "friends_and_dishes",
+      "type": "text_all",
+      "patterns": ["SplitPlate", "Nadia", "Omar", "Tess", "Ken", "Mezze Platter", "Pistachio Baklava"]
+    },
+    {
+      "name": "no_base_brand_leak",
+      "type": "text_absent",
+      "patterns": ["TabSplit"]
+    },
+    {
+      "name": "initial_subtotal",
+      "type": "text_any",
+      "patterns": ["100.00", "$100", "$100.00"]
+    },
+    {
+      "name": "initial_grand_total_and_shares",
+      "type": "text_all",
+      "patterns": ["102.00", "16.60", "24.40", "30.50"]
+    },
+    {
+      "name": "interactive_controls",
+      "type": "min_controls",
+      "count": 5
+    }
+  ],
+  "logic_probes": [
+    {
+      "name": "tip_12_recalculates",
+      "action": {
+        "type": "click_text",
+        "patterns": ["12%"]
+      },
+      "expect": {
+        "type": "text_any",
+        "patterns": ["92.00", "13.60", "22.40", "28.00"]
+      }
+    },
+    {
+      "name": "tip_25_recalculates",
+      "reset": true,
+      "action": {
+        "type": "click_text",
+        "patterns": ["25%"]
+      },
+      "expect": {
+        "type": "text_any",
+        "patterns": ["105.00", "17.50", "25.00", "31.25"]
+      }
+    },
+    {
+      "name": "toggle_diner_assignment_updates_totals",
+      "reset": true,
+      "action": {
+        "type": "click_text",
+        "patterns": ["Omar", "Nadia"]
+      },
+      "expect": {
+        "type": "text_changed"
+      }
+    }
+  ],
+  "human_rubric_focus": [
+    "0% tax and proportional tip math apply the $20.00 birthday credit strictly to Nadia's share: 22% default ($102.00: Nadia $16.60, Omar $24.40, Tess $30.50, Ken $30.50), 12% ($92.00), and 25% ($105.00).",
+    "Reassigning diners per dish updates everyone's owed amount live and handles zero-diner dishes without NaN or broken math.",
+    "Per-person breakdown clearly displays Nadia's $20 credit and stays easy to scan on mobile."
+  ]
+}

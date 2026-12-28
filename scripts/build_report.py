@@ -289,13 +289,21 @@ def _fmt_ms(ms: float | int | None) -> str:
     return f"{ms / 1000:.1f}s"
 
 
-def build_report(*, seed: int = 42, preserve_existing: bool = False) -> int:
-    prompts = load_prompts()
+def build_report(*, seed: int = 42, preserve_existing: bool = False, suite: str = "auto") -> int:
+    models = list_run_models()
+    effective_suite = suite
+    if suite == "auto":
+        has_cf = any(
+            (RUNS_DIR / m / p.id).is_dir()
+            for m in models
+            for p in load_prompts(suite="counterfactual")
+        )
+        effective_suite = "all" if has_cf else "core"
+    prompts = load_prompts(suite=effective_suite)
     if not prompts:
         print("Error: no prompts found in prompts/.", file=sys.stderr)
         return 2
 
-    models = list_run_models()
     RESULTS_DIR.mkdir(parents=True, exist_ok=True)
 
     present_by_prompt: dict[str, list[str]] = {p.id: [] for p in prompts}
@@ -566,6 +574,7 @@ def build_report(*, seed: int = 42, preserve_existing: bool = False) -> int:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Build benchmark summary and blind review dataset.")
     parser.add_argument("--seed", type=int, default=42, help="Random seed for per-prompt blind shuffling (default: 42)")
+    parser.add_argument("--suite", choices=["auto", "core", "counterfactual", "all"], default="auto")
     parser.add_argument(
         "--preserve-existing",
         action="store_true",
@@ -578,7 +587,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = parser.parse_args(argv)
     preserve = args.preserve_existing and not args.reshuffle
-    return build_report(seed=args.seed, preserve_existing=preserve)
+    return build_report(seed=args.seed, preserve_existing=preserve, suite=args.suite)
 
 
 if __name__ == "__main__":

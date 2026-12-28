@@ -177,6 +177,7 @@ def run_all_models(
     *,
     config_path: Path | None = None,
     model_slugs: list[str] | None = None,
+    suite: str = "core",
     category: str | None = None,
     skill: str | None = None,
     prompts: str | None = None,
@@ -264,6 +265,8 @@ def run_all_models(
         cmd = [sys.executable, str(SCRIPTS_DIR / "run_api.py"), slug]
         if config_path:
             cmd.extend(["--config", str(config_path)])
+        if suite:
+            cmd.extend(["--suite", suite])
         if category:
             cmd.extend(["--category", category])
         if skill:
@@ -416,6 +419,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--max-workers", type=int, default=0, help="Max concurrent model API workers (0 = all)")
     parser.add_argument("--strict-keys", action="store_true", help="Fail instead of skipping models without API keys")
+    parser.add_argument("--suite", choices=["core", "counterfactual", "all"], default="core", help="Prompt suite to run")
     parser.add_argument("--category", choices=["web", "flutter"], default=None)
     parser.add_argument("--skill", default=None)
     parser.add_argument("--prompts", default=None, help="Comma-separated prompt IDs")
@@ -441,6 +445,7 @@ def main(argv: list[str] | None = None) -> int:
         return run_all_models(
             config_path=args.config,
             model_slugs=model_slugs,
+            suite=args.suite,
             category=args.category,
             skill=args.skill,
             prompts=args.prompts,

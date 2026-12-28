@@ -1,0 +1,76 @@
+{
+  "id": "cf-web-03-checkout-stepper",
+  "base_id": "web-03-checkout-stepper",
+  "category": "web",
+  "initial_checks": [
+    {
+      "name": "brand_and_cart_items",
+      "type": "text_all",
+      "patterns": ["Hearth & Bean", "Kenya AA", "Guatemala Antigua", "House Decaf"]
+    },
+    {
+      "name": "no_base_brand_leak",
+      "type": "text_absent",
+      "patterns": ["Kiln & Grain"]
+    },
+    {
+      "name": "initial_subtotal_eur",
+      "type": "text_any",
+      "patterns": ["80.00", "€80", "€80.00"]
+    },
+    {
+      "name": "initial_vat_and_total",
+      "type": "text_all",
+      "patterns": ["8.00", "88.00"]
+    },
+    {
+      "name": "interactive_controls",
+      "type": "min_controls",
+      "count": 5
+    }
+  ],
+  "logic_probes": [
+    {
+      "name": "promo_brew15_after_vat",
+      "action": {
+        "type": "fill_and_submit",
+        "match": "promo",
+        "index": 0,
+        "value": "BREW15",
+        "submit_patterns": ["Apply", "Redeem", "Add"]
+      },
+      "expect": {
+        "type": "text_any",
+        "patterns": ["73.00", "€73.00", "€73", "73,00"]
+      }
+    },
+    {
+      "name": "step1_validation_blocks_empty_continue",
+      "reset": true,
+      "action": {
+        "type": "click_text",
+        "patterns": ["Continue", "Next", "Proceed"]
+      },
+      "expect": {
+        "type": "text_any",
+        "patterns": ["required", "please enter", "invalid", "valid email", "must enter", "fill in"]
+      }
+    },
+    {
+      "name": "quantity_button_updates_total",
+      "reset": true,
+      "action": {
+        "type": "click_text",
+        "patterns": ["+"]
+      },
+      "expect": {
+        "type": "text_changed"
+      }
+    }
+  ],
+  "human_rubric_focus": [
+    "Rule inversion math is exact in EUR: €80.00 subtotal + 10% VAT (€8.00) = €88.00 first, then flat €15.00 BREW15 voucher yields €73.00 final (not €71.50 from discounting before tax).",
+    "Step 1 prevents advancing without required name/email/address fields and surfaces clear inline validation messages.",
+    "Quantity controls and step progression (Shipping -> Payment -> Review) feel cohesive and responsive on mobile."
+  ]
+}
