@@ -15,6 +15,11 @@ Every prompt is written in **natural developer prose** with pasted sample data a
    - **UI Craft & Layout (0–30):** zero horizontal overflow (1440×900 & 390×844) / zero `RenderFlex overflowed` (390×844 & 1024×768), offline asset hygiene (external `http(s)://` & `ws(s)://` blocked), visual non-blank verification, and **194 initial UI checks** confirming domain data, interactive controls, and SVG/Canvas/`CustomPaint` graphics are rendered.
    - **Interactive Logic Probes (0–50):** **168 automated interactive probes** that click toggles/tabs, fill forms, adjust sliders, trigger calculations, and verify exact DOM / widget-tree state transitions without runtime errors.
 2. **Blind Human Review (1–5 rubric + pairwise voting)** — in `review/index.html`, candidates are independently shuffled per prompt with anonymous symlinked assets (`results/blind-assets/`), hidden latency tags, prompt-specific evaluation bullets, and a `blind_map_id` fingerprint preventing stale scores from misattributing.
+3. **Deep Behavioral & Intelligence Evaluation Suite**:
+   - **Self-Correction (`bench.py repair`)** — feeds observed compiler, console, overflow, and failed-probe errors back to the model as a realistic developer bug report (`Pass@1` vs `Pass@1 + 1-Fix` repair delta & regressions).
+   - **Counterfactual Perturbation Suite (`--suite counterfactual`)** — 6 paired anti-memorization variants (`perturbations/`) with inverted math/rules (e.g., VAT before discount, EUR currency, 25% annual + SLA add-on, shifted 2048 board) measuring counterfactual consistency.
+   - **Web WCAG 2.1 Accessibility Audit** — `render_web.mjs` scores every HTML artifact (`0–100`) on contrast ratio samples, form/button labels, landmarks, `<html lang>`, `alt` text, and duplicate IDs.
+   - **Intelligence Report & Offline Dashboard (`bench.py analyze`)** — generates `results/intelligence-report.md`, `results/intelligence-report.json`, and `results/dashboard.html` with Bradley-Terry Elo ratings (+ 95% bootstrap CI), inter-rater agreement across unique IPs, Auto-vs-Human Spearman ρ, reasoning efficiency (`score / 1K output tokens`, overthinking & truncation rates), failure taxonomy, and code craft telemetry.
 
 ---
 
@@ -102,11 +107,13 @@ python3 bench.py run-all
 # Or a specific subset: python3 bench.py run-all --models deepseek-chat,kimi-k2.5,qwen3-coder-plus
 # Or one model:         python3 bench.py run deepseek-chat
 
-# 5. Inspect quantifiable leaderboard & review blind (auto-saves per-IP choices to ./user_rankings.json)
+# 5. Inspect quantifiable leaderboard, run self-correction & counterfactuals, review blind, and analyze
 python3 bench.py status
-cat results/summary.md
-python3 bench.py serve                 # open http://127.0.0.1:8765/review/ (add --host 0.0.0.0 for LAN/multi-IP)
+python3 bench.py run-all --suite counterfactual   # 6 anti-memorization perturbations
+python3 bench.py repair                           # Pass@1 + 1-Fix self-correction pass
+python3 bench.py serve                            # open http://127.0.0.1:8765/review/ (saves per-IP ./user_rankings.json)
 python3 bench.py score user_rankings.json
+python3 bench.py analyze                          # writes results/intelligence-report.md + results/dashboard.html
 ```
 
 See **[HOW_TO_RUN.md](HOW_TO_RUN.md)** for full walkthroughs, filtering flags (`--category`, `--skill`, `--prompts`, `--limit`), troubleshooting open-weight reasoning APIs, and manual web-UI ingestion.
@@ -124,14 +131,17 @@ See **[HOW_TO_RUN.md](HOW_TO_RUN.md)** for full walkthroughs, filtering flags (`
 │   └── models.json              # Local model config (gitignored)
 ├── prompts/                     # 50 natural developer prompts (25 web, 25 flutter)
 ├── checks/                      # 50 quantifiable UI & interactive logic probe specs
+├── perturbations/               # 6 paired counterfactual anti-memorization prompts & checks
 ├── review/
 │   └── index.html               # Self-contained offline blind review studio (Grid + Pairwise)
 ├── scripts/
+│   ├── analyze_models.py        # Bradley-Terry Elo + 95% CI, taxonomy, efficiency, dashboard.html
 │   ├── build_report.py          # Automated 0-100 leaderboard, skill matrix, blind-map, review-data
 │   ├── common.py                # Shared prompt/check loader, <think> stripper, fence extractor
 │   ├── ingest_web.py            # Optional manual copy-paste ingestion for web-only models
 │   ├── render_flutter.py        # Flutter analyzer + golden renderer + WidgetTester logic scorer
-│   ├── render_web.mjs           # Playwright offline renderer + DOM/interaction logic scorer
+│   ├── render_web.mjs           # Playwright offline renderer + WCAG a11y + interactive logic scorer
+│   ├── repair_pass.py           # Pass@1 + 1-Fix self-correction evaluator
 │   ├── review_server.py         # Threaded blind review server with per-IP ./user_rankings.json storage
 │   ├── run_api.py               # Single-model API runner (SSE streaming, reasoning.md, retries)
 │   ├── run_parallel.py          # Concurrent multi-model runner with simultaneous prefixed live logs

@@ -242,6 +242,29 @@ This prints the unblinded leaderboard to your terminal and writes:
 
 ---
 
+## Step 9: Deep Intelligence & Behavioral Analysis (Repair, Counterfactuals, Elo & Dashboard)
+
+Go beyond Pass@1 scores to understand **how** each model thinks, fails, and recovers:
+
+```bash
+# 1. Run the 6 paired anti-memorization counterfactual benchmarks (inverted math/rules)
+python3 bench.py run-all --suite counterfactual
+
+# 2. Run Pass@1 + 1-Fix self-correction on any prompts scoring below 95
+python3 bench.py repair                     # all models under runs/
+# Or target one model with a custom threshold:
+python3 bench.py repair deepseek-chat --threshold 85
+
+# 3. Generate the deep intelligence report & offline visual dashboard
+python3 bench.py analyze                    # automatically reads ./user_rankings.json if present
+```
+
+`bench.py analyze` writes:
+- **`results/intelligence-report.md`** & **`results/intelligence-report.json`** — Bradley-Terry Elo ratings with 95% bootstrap confidence intervals, multi-IP inter-rater agreement, Auto-vs-Human Spearman ρ, reasoning token efficiency (`score / 1K output tokens`, overthinking & truncation rates), failure taxonomy (`contract`, `API hallucination`, `layout overflow`, `runtime crash`, `logic gap`), Web WCAG 2.1 accessibility scores, `Pass@1` vs `1-Fix` repair delta, counterfactual consistency, and code craft telemetry.
+- **`results/dashboard.html`** — self-contained offline visual dashboard with inline SVG charts (open directly in your browser).
+
+---
+
 ## Optional: Manual Web-UI Fallback
 
 If a model is only available in a browser chat UI (no API key or endpoint yet), you can still include it in the exact same blind benchmark:
