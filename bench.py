@@ -18,6 +18,7 @@ from common import (  # noqa: E402
     CHECKS_DIR,
     MODELS_CONFIG_PATH,
     MODELS_EXAMPLE_PATH,
+    PERTURBATIONS_CHECKS_DIR,
     RUNS_DIR,
     list_run_models,
     load_check_spec,
@@ -35,9 +36,9 @@ def _run_subprocess(cmd: list[str], *, cwd: Path = ROOT_DIR) -> int:
 
 
 def cmd_list_prompts(args: argparse.Namespace) -> int:
-    prompts = load_prompts(category=args.category, skill=args.skill)
+    prompts = load_prompts(category=args.category, skill=args.skill, suite=args.suite)
     if not prompts:
-        print("No prompts found in prompts/.")
+        print("No prompts found.")
         return 0
     print(f"{'ID':<32} {'CAT':<8} {'DIFF':<7} {'SKILL':<20} {'PROBES':<7} TITLE")
     print("-" * 108)
@@ -45,7 +46,7 @@ def cmd_list_prompts(args: argparse.Namespace) -> int:
         chk = load_check_spec(p.id) or {}
         n_probes = len(chk.get("logic_probes") or [])
         print(f"{p.id:<32} {p.category:<8} {p.difficulty:<7} {p.skill:<20} {n_probes:<7} {p.title}")
-    print(f"\nTotal: {len(prompts)} prompt(s)")
+    print(f"\nTotal: {len(prompts)} prompt(s) (suite={args.suite})")
     return 0
 
 
@@ -63,7 +64,7 @@ def cmd_list_models(_args: argparse.Namespace) -> int:
 
 
 def cmd_prompt(args: argparse.Namespace) -> int:
-    prompts = load_prompts(prompt_ids=[args.prompt_id])
+    prompts = load_prompts(prompt_ids=[args.prompt_id], suite="all")
     sys.stdout.write(prompts[0].body)
     return 0
 
@@ -116,6 +117,8 @@ def cmd_run_all(args: argparse.Namespace) -> int:
         cmd.extend(["--max-workers", str(args.max_workers)])
     if getattr(args, "strict_keys", False):
         cmd.append("--strict-keys")
+    if getattr(args, "suite", None):
+        cmd.extend(["--suite", args.suite])
     if args.category:
         cmd.extend(["--category", args.category])
     if args.skill:
@@ -164,6 +167,8 @@ def cmd_run(args: argparse.Namespace) -> int:
     gen_cmd = [sys.executable, str(SCRIPTS_DIR / "run_api.py"), args.model]
     if args.config:
         gen_cmd.extend(["--config", str(args.config)])
+    if getattr(args, "suite", None):
+        gen_cmd.extend(["--suite", args.suite])
     if args.category:
         gen_cmd.extend(["--category", args.category])
     if args.skill:
@@ -200,11 +205,56 @@ def cmd_run(args: argparse.Namespace) -> int:
 
 
 def cmd_report(args: argparse.Namespace) -> int:
-    cmd = [sys.executable, str(SCRIPTS_DIR / "build_report.py"), "--seed", str(args.seed)]
+    cmd = [sys.executable, str(SCRIPTS_DIR / "build_report.py"), "--seed", str(args.seed), "--suite", args.suite]
     if args.preserve_existing:
         cmd.append("--preserve-existing")
     if args.reshuffle:
         cmd.append("--reshuffle")
+    return _run_subprocess(cmd)
+
+
+def cmd_repair(args: argparse.Namespace) -> int:
+    models = [args.model] if args.model else list_run_models()
+    if not models:
+        print("Error: no models found under runs/ to repair.", file=sys.stderr)
+        return 2
+    rc_max = 0
+    for m in models:
+        cmd = [sys.executable, str(SCRIPTS_DIR / "repair_pass.py"), m, "--threshold", str(args.threshold), "--suite", args.suite]
+        if args.config:
+            cmd.extend(["--config", str(args.config)])
+        if args.category:
+            cmd.extend(["--category", args.category])
+        if args.prompts:
+            cmd.extend(["--prompts", args.prompts])
+        if args.overwrite:
+            cmd.append("--overwrite")
+        if args.delay is not None:
+            cmd.extend(["--delay", str(args.delay)])
+        if args.timeout is not None:
+            cmd.extend(["--timeout", str(args.timeout)])
+        if args.retries is not None:
+            cmd.extend(["--retries", str(args.retries)])
+        if args.no_stream:
+            cmd.append("--no-stream")
+        if args.dry_run:
+            cmd.append("--dry-run")
+        if args.skip_render:
+            cmd.append("--skip-render")
+        rc_max = max(rc_max, _run_subprocess(cmd))
+    return rc_max
+
+
+def cmd_analyze(args: argparse.Namespace) -> int:
+    cmd = [sys.executable, str(SCRIPTS_DIR / "analyze_models.py")]
+    if args.rankings:
+        cmd.extend(["--rankings", str(args.rankings)])
+    if args.out_json:
+        cmd.extend(["--out-json", str(args.out_json)])
+    if args.out_md:
+        cmd.extend(["--out-md", str(args.out_md)])
+    if args.out_html:
+        cmd.extend(["--out-html", str(args.out_html)])
     return _run_subprocess(cmd)
 
 
@@ -235,12 +285,15 @@ def cmd_doctor(args: argparse.Namespace) -> int:
     row("Python 3", sys.version_info >= (3, 10), py_ver)
 
     # 2. Prompts & check specs
-    prompts = load_prompts()
+    prompts = load_prompts(suite="core")
     web_n = sum(1 for p in prompts if p.category == "web")
     fl_n = sum(1 for p in prompts if p.category == "flutter")
-    row("Prompts", len(prompts) >= 50, f"{len(prompts)} loaded ({web_n} web, {fl_n} flutter)")
+    row("Core prompts", len(prompts) >= 50, f"{len(prompts)} loaded ({web_n} web, {fl_n} flutter)")
     checks_ok = sum(1 for p in prompts if (CHECKS_DIR / f"{p.id}.json").is_file())
     row("Logic check specs", checks_ok == len(prompts) and len(prompts) >= 50, f"{checks_ok}/{len(prompts)} matching checks/*.json")
+    cf_prompts = load_prompts(suite="counterfactual")
+    cf_checks_ok = sum(1 for p in cf_prompts if (PERTURBATIONS_CHECKS_DIR / f"{p.id}.json").is_file())
+    row("Counterfactual suite", len(cf_prompts) >= 6 and cf_checks_ok == len(cf_prompts), f"{len(cf_prompts)} paired anti-memorization benchmarks ({cf_checks_ok}/{len(cf_prompts)} checks)")
 
     # 3. Node + Playwright + Chromium
     node_path = shutil.which("node")
@@ -375,6 +428,7 @@ def build_parser() -> argparse.ArgumentParser:
     sub = parser.add_subparsers(dest="command", required=True)
 
     p_lp = sub.add_parser("list-prompts", help="List all benchmark scenarios")
+    p_lp.add_argument("--suite", choices=["core", "counterfactual", "all"], default="core")
     p_lp.add_argument("--category", choices=["web", "flutter"], default=None)
     p_lp.add_argument("--skill", default=None, help="Filter by skill tag")
     p_lp.set_defaults(func=cmd_list_prompts)
@@ -393,6 +447,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_run.add_argument("--max-workers", type=int, default=0, help="Max concurrent model API workers (0 = all)")
     p_run.add_argument("--strict-keys", action="store_true", help="Fail instead of skipping models without API keys")
     p_run.add_argument("--config", type=Path, default=None)
+    p_run.add_argument("--suite", choices=["core", "counterfactual", "all"], default="core")
     p_run.add_argument("--category", choices=["web", "flutter"], default=None)
     p_run.add_argument("--skill", default=None, help="Run only prompts matching a skill tag")
     p_run.add_argument("--prompts", default=None, help="Comma-separated prompt IDs")
@@ -418,6 +473,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_rall.add_argument("--models", default=None, help="Optional comma-separated subset of model slugs")
     p_rall.add_argument("--max-workers", type=int, default=0, help="Max concurrent model API workers (0 = all)")
     p_rall.add_argument("--strict-keys", action="store_true", help="Fail instead of skipping models without API keys")
+    p_rall.add_argument("--suite", choices=["core", "counterfactual", "all"], default="core")
     p_rall.add_argument("--category", choices=["web", "flutter"], default=None)
     p_rall.add_argument("--skill", default=None, help="Run only prompts matching a skill tag")
     p_rall.add_argument("--prompts", default=None, help="Comma-separated prompt IDs")
@@ -453,9 +509,33 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_rep = sub.add_parser("report", help="Rebuild summary.md, blind-map.json, and review-data.json")
     p_rep.add_argument("--seed", type=int, default=42)
+    p_rep.add_argument("--suite", choices=["auto", "core", "counterfactual", "all"], default="auto")
     p_rep.add_argument("--preserve-existing", action="store_true", help="Keep prior blind IDs instead of re-shuffling all models")
     p_rep.add_argument("--reshuffle", action="store_true", help="Re-shuffle all models per prompt from --seed (default)")
     p_rep.set_defaults(func=cmd_report)
+
+    p_fix = sub.add_parser("repair", help="Run Pass@1 + 1-Fix self-correction evaluation on sub-threshold runs")
+    p_fix.add_argument("model", nargs="?", default=None, help="Model slug (omit to repair all models under runs/)")
+    p_fix.add_argument("--config", type=Path, default=None)
+    p_fix.add_argument("--suite", choices=["core", "counterfactual", "all"], default="all")
+    p_fix.add_argument("--category", choices=["web", "flutter"], default=None)
+    p_fix.add_argument("--prompts", default=None, help="Comma-separated prompt IDs")
+    p_fix.add_argument("--threshold", type=int, default=95, help="Repair prompts scoring below this (default: 95)")
+    p_fix.add_argument("--overwrite", action="store_true")
+    p_fix.add_argument("--delay", type=float, default=1.5)
+    p_fix.add_argument("--timeout", type=int, default=300)
+    p_fix.add_argument("--retries", type=int, default=2)
+    p_fix.add_argument("--no-stream", action="store_true")
+    p_fix.add_argument("--dry-run", action="store_true")
+    p_fix.add_argument("--skip-render", action="store_true")
+    p_fix.set_defaults(func=cmd_repair)
+
+    p_ana = sub.add_parser("analyze", help="Generate deep intelligence report (BT Elo, taxonomy, efficiency, dashboard.html)")
+    p_ana.add_argument("--rankings", type=Path, default=None, help="Optional user_rankings.json or scores.json")
+    p_ana.add_argument("--out-json", type=Path, default=None)
+    p_ana.add_argument("--out-md", type=Path, default=None)
+    p_ana.add_argument("--out-html", type=Path, default=None)
+    p_ana.set_defaults(func=cmd_analyze)
 
     p_sc = sub.add_parser("score", help="Unblind an exported scores.json and print rankings")
     p_sc.add_argument("scores", type=Path, help="Path to scores.json")
