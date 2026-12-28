@@ -4,11 +4,8 @@
 from __future__ import annotations
 
 import argparse
-import functools
-import http.server
 import os
 import shutil
-import socketserver
 import subprocess
 import sys
 from pathlib import Path
@@ -109,7 +106,61 @@ def cmd_render(args: argparse.Namespace) -> int:
     return rc
 
 
+def cmd_run_all(args: argparse.Namespace) -> int:
+    cmd = [sys.executable, str(SCRIPTS_DIR / "run_parallel.py")]
+    if args.config:
+        cmd.extend(["--config", str(args.config)])
+    if getattr(args, "models", None):
+        cmd.extend(["--models", args.models])
+    if getattr(args, "max_workers", None):
+        cmd.extend(["--max-workers", str(args.max_workers)])
+    if getattr(args, "strict_keys", False):
+        cmd.append("--strict-keys")
+    if args.category:
+        cmd.extend(["--category", args.category])
+    if args.skill:
+        cmd.extend(["--skill", args.skill])
+    if args.prompts:
+        cmd.extend(["--prompts", args.prompts])
+    if args.limit:
+        cmd.extend(["--limit", str(args.limit)])
+    if args.overwrite:
+        cmd.append("--overwrite")
+    if args.delay is not None:
+        cmd.extend(["--delay", str(args.delay)])
+    if args.timeout is not None:
+        cmd.extend(["--timeout", str(args.timeout)])
+    if args.retries is not None:
+        cmd.extend(["--retries", str(args.retries)])
+    if args.no_stream:
+        cmd.append("--no-stream")
+    if args.dry_run:
+        cmd.append("--dry-run")
+    if args.only_generate:
+        cmd.append("--only-generate")
+    if args.skip_web:
+        cmd.append("--skip-web")
+    if args.skip_flutter:
+        cmd.append("--skip-flutter")
+    if args.skip_analyze:
+        cmd.append("--skip-analyze")
+    if args.allow_network:
+        cmd.append("--allow-network")
+    if getattr(args, "web_timeout", None):
+        cmd.extend(["--web-timeout", str(args.web_timeout)])
+    if getattr(args, "flutter_timeout", None):
+        cmd.extend(["--flutter-timeout", str(args.flutter_timeout)])
+    if args.notes:
+        cmd.extend(["--notes", args.notes])
+    return _run_subprocess(cmd)
+
+
 def cmd_run(args: argparse.Namespace) -> int:
+    if getattr(args, "all", False):
+        return cmd_run_all(args)
+    if not args.model:
+        print("Error: specify a model slug or pass --all (or use `python3 bench.py run-all`).", file=sys.stderr)
+        return 2
     gen_cmd = [sys.executable, str(SCRIPTS_DIR / "run_api.py"), args.model]
     if args.config:
         gen_cmd.extend(["--config", str(args.config)])
@@ -300,57 +351,26 @@ def cmd_status(_args: argparse.Namespace) -> int:
     return 0
 
 
-class _QuietHandler(http.server.SimpleHTTPRequestHandler):
-    """Serve only review UI and sanitized blind assets (never .env, config/, or blind-map.json)."""
-
-    def _is_allowed_path(self) -> bool:
-        raw = self.path.split("?", 1)[0].split("#", 1)[0]
-        norm = os.path.normpath(raw)
-        return (
-            norm in ("/", "/review", "/review/index.html", "/results/review-data.json")
-            or norm.startswith("/review/")
-            or norm.startswith("/results/blind-assets/")
-        )
-
-    def do_GET(self) -> None:
-        raw = self.path.split("?", 1)[0]
-        if raw in ("", "/"):
-            self.send_response(302)
-            self.send_header("Location", "/review/")
-            self.end_headers()
-            return
-        if not self._is_allowed_path():
-            self.send_error(403, "Forbidden: only /review/ and anonymous blind assets are served.")
-            return
-        super().do_GET()
-
-    def do_HEAD(self) -> None:
-        if not self._is_allowed_path():
-            self.send_error(403, "Forbidden")
-            return
-        super().do_HEAD()
-
-    def log_message(self, format: str, *args: object) -> None:  # noqa: A002
-        pass
-
-
 def cmd_serve(args: argparse.Namespace) -> int:
-    handler = functools.partial(_QuietHandler, directory=str(ROOT_DIR))
-    socketserver.TCPServer.allow_reuse_address = True
-    with socketserver.TCPServer((args.host, args.port), handler) as httpd:
-        url = f"http://{args.host}:{args.port}/review/"
-        print(f"Serving blind review UI at {url} (Ctrl-C to stop)")
-        try:
-            httpd.serve_forever()
-        except KeyboardInterrupt:
-            print("\nStopped.")
-    return 0
+    cmd = [
+        sys.executable,
+        str(SCRIPTS_DIR / "review_server.py"),
+        "--host",
+        args.host,
+        "--port",
+        str(args.port),
+    ]
+    if args.rankings_file:
+        cmd.extend(["--rankings-file", str(args.rankings_file)])
+    if args.trust_proxy:
+        cmd.append("--trust-proxy")
+    return _run_subprocess(cmd)
 
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="bench.py",
-        description="UI model benchmark CLI (Web HTML/CSS + Flutter), designed for one-model-at-a-time runs.",
+        description="UI + Logic model benchmark CLI (Web HTML/CSS + Flutter), supporting single or concurrent multi-model runs.",
     )
     sub = parser.add_subparsers(dest="command", required=True)
 
@@ -366,8 +386,12 @@ def build_parser() -> argparse.ArgumentParser:
     p_pr.add_argument("prompt_id", help="Prompt ID (e.g. web-01-saas-pricing)")
     p_pr.set_defaults(func=cmd_prompt)
 
-    p_run = sub.add_parser("run", help="Run one model end-to-end (generate -> render -> report)")
-    p_run.add_argument("model", help="Model slug from config/models.json")
+    p_run = sub.add_parser("run", help="Run one model (or --all concurrently) end-to-end")
+    p_run.add_argument("model", nargs="?", default=None, help="Model slug from config/models.json (omit with --all)")
+    p_run.add_argument("--all", action="store_true", help="Run all configured models concurrently with live logs")
+    p_run.add_argument("--models", default=None, help="Comma-separated models when using --all")
+    p_run.add_argument("--max-workers", type=int, default=0, help="Max concurrent model API workers (0 = all)")
+    p_run.add_argument("--strict-keys", action="store_true", help="Fail instead of skipping models without API keys")
     p_run.add_argument("--config", type=Path, default=None)
     p_run.add_argument("--category", choices=["web", "flutter"], default=None)
     p_run.add_argument("--skill", default=None, help="Run only prompts matching a skill tag")
@@ -384,8 +408,35 @@ def build_parser() -> argparse.ArgumentParser:
     p_run.add_argument("--skip-flutter", action="store_true")
     p_run.add_argument("--skip-analyze", action="store_true")
     p_run.add_argument("--allow-network", action="store_true")
+    p_run.add_argument("--web-timeout", type=int, default=None, help="Playwright timeout in ms (default: 30000)")
+    p_run.add_argument("--flutter-timeout", type=int, default=None, help="Flutter timeout in s (default: 120)")
     p_run.add_argument("--notes", default="")
     p_run.set_defaults(func=cmd_run)
+
+    p_rall = sub.add_parser("run-all", help="Run all models in config/models.json concurrently with live simultaneous logs")
+    p_rall.add_argument("--config", type=Path, default=None)
+    p_rall.add_argument("--models", default=None, help="Optional comma-separated subset of model slugs")
+    p_rall.add_argument("--max-workers", type=int, default=0, help="Max concurrent model API workers (0 = all)")
+    p_rall.add_argument("--strict-keys", action="store_true", help="Fail instead of skipping models without API keys")
+    p_rall.add_argument("--category", choices=["web", "flutter"], default=None)
+    p_rall.add_argument("--skill", default=None, help="Run only prompts matching a skill tag")
+    p_rall.add_argument("--prompts", default=None, help="Comma-separated prompt IDs")
+    p_rall.add_argument("--limit", type=int, default=None, help="Run at most N matching prompts per model")
+    p_rall.add_argument("--overwrite", action="store_true")
+    p_rall.add_argument("--delay", type=float, default=1.5)
+    p_rall.add_argument("--timeout", type=int, default=300)
+    p_rall.add_argument("--retries", type=int, default=2)
+    p_rall.add_argument("--no-stream", action="store_true")
+    p_rall.add_argument("--dry-run", action="store_true")
+    p_rall.add_argument("--only-generate", action="store_true")
+    p_rall.add_argument("--skip-web", action="store_true")
+    p_rall.add_argument("--skip-flutter", action="store_true")
+    p_rall.add_argument("--skip-analyze", action="store_true")
+    p_rall.add_argument("--allow-network", action="store_true")
+    p_rall.add_argument("--web-timeout", type=int, default=None)
+    p_rall.add_argument("--flutter-timeout", type=int, default=None)
+    p_rall.add_argument("--notes", default="")
+    p_rall.set_defaults(func=cmd_run_all)
 
     p_ren = sub.add_parser("render", help="Render existing generated artifacts (all models or one)")
     p_ren.add_argument("model", nargs="?", default=None, help="Optional model slug")
@@ -421,9 +472,20 @@ def build_parser() -> argparse.ArgumentParser:
     p_doc.add_argument("--ping", metavar="MODEL", default=None, help="Send a tiny live test call to verify a model profile")
     p_doc.set_defaults(func=cmd_doctor)
 
-    p_sv = sub.add_parser("serve", help="Start local HTTP server for the blind review UI")
-    p_sv.add_argument("--host", default="127.0.0.1")
+    p_sv = sub.add_parser("serve", help="Start local HTTP server for blind review with per-IP JSON storage")
+    p_sv.add_argument("--host", default="127.0.0.1", help="Host to bind (use 0.0.0.0 for LAN/multi-IP ranking)")
     p_sv.add_argument("--port", type=int, default=8765)
+    p_sv.add_argument(
+        "--rankings-file",
+        type=Path,
+        default=None,
+        help="Path to store per-IP rankings JSON (default: ./user_rankings.json)",
+    )
+    p_sv.add_argument(
+        "--trust-proxy",
+        action="store_true",
+        help="Read client IP from X-Forwarded-For / X-Real-IP headers",
+    )
     p_sv.set_defaults(func=cmd_serve)
 
     return parser

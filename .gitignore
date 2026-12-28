@@ -3,8 +3,10 @@ config/models.json
 node_modules/
 runs/
 results/
+logs/
 flutter_runner/
 __pycache__/
 *.pyc
 .DS_Store
 scores.json
+user_rankings.json
