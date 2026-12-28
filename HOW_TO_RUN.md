@@ -85,20 +85,29 @@ If `doctor --ping` succeeds and `--dry-run` lists all 50 prompts, you are ready 
 
 ---
 
-## Step 4: Run Your First Model (One at a Time)
+## Step 4: Run All Models Concurrently (or One at a Time)
 
-Run one model end-to-end:
+Run **all models in `config/models.json` that have API keys configured at once** with simultaneous color-coded `[model-slug]` live logs (and per-model log files saved under `logs/run-<timestamp>/`):
 
 ```bash
+# Run every model with an active API key in parallel (alias: `python3 bench.py run --all`)
+python3 bench.py run-all
+
+# Or run a specific subset concurrently
+python3 bench.py run-all --models deepseek-chat,kimi-k2.5,qwen3-coder-plus
+
+# Cap concurrent API workers or fail if any profile lacks a key
+python3 bench.py run-all --max-workers 3 --strict-keys
+
+# Or run a single model sequentially
 python3 bench.py run deepseek-chat
 ```
 
 ### What happens automatically
 
-1. **Sequential API generation (50 natural prompts)** — calls the model one prompt at a time with SSE streaming (`stream: true`) so long reasoning runs stay alive, and separates `<think>...</think>` tags or `reasoning_content` into `reasoning.md` while extracting the clean HTML or Dart artifact.
-2. **Playwright Web rendering & logic probes** — opens each of the 25 HTML pages offline at desktop (`1440×900`) and mobile (`390×844`) viewports, runs initial UI checks + interactive logic probes from `checks/<id>.json`, and computes a **0–100 automated score** (`Build 20 + UI 30 + Logic 50`).
-3. **Flutter analysis, golden rendering & WidgetTester probes** — runs `flutter analyze`, renders each of the 25 `BenchApp` screens at phone (`390×844` @ `2.0x`) and tablet (`1024×768` @ `2.0x`) resolutions with real `Roboto`/`MaterialIcons`/`CupertinoIcons` fonts, executes interactive `WidgetTester` logic probes from `checks/<id>.json`, and computes the **0–100 automated score**.
-4. **Summary & blind bundle** — updates `results/summary.md` (with 0–100 leaderboard + skill breakdown), `results/summary.json`, `results/blind-map.json`, `results/review-data.json`, and anonymous `results/blind-assets/`.
+1. **Concurrent API generation (50 natural prompts per model)** — runs one `run_api.py` worker per model in parallel, streaming color-coded `[model-slug]` lines live to your terminal (plus clean per-model logs in `logs/run-<timestamp>/<model>.log`), using SSE streaming (`stream: true`) and separating `<think>...</think>` or `reasoning_content` into `reasoning.md`.
+2. **Parallel Web + Flutter rendering & logic probes** — runs Playwright Web rendering (`1440×900` & `390×844`) and Flutter golden/WidgetTester rendering (`390×844` & `1024×768` with `Roboto`/`MaterialIcons`/`CupertinoIcons`) concurrently with each other (keeping `flutter_runner/` single-writer safe), executing `checks/<id>.json` and computing a **0–100 automated score** (`Build 20 + UI 30 + Logic 50`).
+3. **Summary & blind bundle** — updates `results/summary.md` (with 0–100 leaderboard + skill breakdown), `results/summary.json`, `results/blind-map.json`, `results/review-data.json`, and anonymous `results/blind-assets/`.
 
 ### Useful flags
 
@@ -183,37 +192,46 @@ python3 bench.py report
 
 ---
 
-## Step 7: Blind Visual Review & Scoring
+## Step 7: Blind Visual Review & Per-IP Persistent Storage
 
-Start the local review server:
+Start the threaded local review server:
 
 ```bash
+# Localhost only (stores your choices under 127.0.0.1 in ./user_rankings.json)
 python3 bench.py serve
+
+# Allow multiple reviewers on your LAN/Tailscale (each unique IP is stored separately)
+python3 bench.py serve --host 0.0.0.0 --port 8765
+# Behind a reverse proxy (reads X-Forwarded-For / X-Real-IP):
+python3 bench.py serve --host 0.0.0.0 --trust-proxy
 ```
 
-Open **`http://localhost:8765/review/`** in your browser.
+Open **`http://127.0.0.1:8765/review/`** in your browser.
 
-1. **Grid mode** — view all blind candidates side-by-side per prompt with full-screen lightbox and score each on the **4-axis rubric** (1–5):
+1. **Automatic per-IP saving (`./user_rankings.json`)** — every winner pick, 1–5 rubric score, note, and pairwise vote auto-syncs to `POST /api/rankings` and is stored in `./user_rankings.json` in the project root, keyed by each unique visitor IP (`users_by_ip[ip]`). The server keeps the browser 100% blind (`GET /api/rankings` returns only blind IDs and `GET /user_rankings.json` returns `403`), while resolving real model names server-side into `choices_by_model`, `per_prompt_choices`, and `aggregate_by_model` inside `./user_rankings.json` so you can inspect every user's choices per model directly.
+2. **Grid mode** — view all blind candidates side-by-side per prompt with full-screen lightbox and score each on the **4-axis rubric** (1–5):
    - **Adherence** — satisfies prompt requirements, states, and edge cases
    - **Visual** — typography, spacing, hierarchy, color contrast, craft
    - **Responsive** — clean layout across desktop/mobile or phone/tablet
    - **Overall** — holistic UI quality and polish
-2. **Pairwise mode** — rapid 2-up blind comparisons using keyboard shortcuts:
+3. **Pairwise mode** — rapid 2-up blind comparisons using keyboard shortcuts:
    - `1` — left candidate wins
    - `2` — right candidate wins
    - `T` — tie
    - `N` — next pair
-3. **Export scores** — click **Export `scores.json`** in the header when finished and save it in the project root (or note its path).
+4. **Optional manual export** — you can still click **Export `scores.json`** anytime as a snapshot.
 
-> **Why `blind-map.json` is never auto-loaded:** The review UI intentionally never auto-fetches `results/blind-map.json` so model names cannot accidentally leak into the page while you are still scoring. Unblinding only happens when you explicitly run `bench.py score` or manually load `blind-map.json` after finishing.
+> **Why `blind-map.json` and `user_rankings.json` are never exposed over HTTP:** The review server strictly blocks `GET` access to `results/blind-map.json`, `user_rankings.json`, `.env`, and `config/models.json` (`403 Forbidden`), so reviewers can never accidentally peek at model names while scoring.
 
 ---
 
 ## Step 8: Unblind & Generate Final Rankings
 
-Unblind your exported `scores.json` and generate the final ranked results:
+Generate the final unblinded leaderboard directly from `./user_rankings.json` (aggregates across all unique IPs!) or from an exported `scores.json`:
 
 ```bash
+python3 bench.py score user_rankings.json
+# or from a single manual export:
 python3 bench.py score scores.json
 ```
 

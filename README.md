@@ -97,16 +97,16 @@ npm run setup:web
 python3 bench.py doctor
 python3 bench.py doctor --ping deepseek-chat
 
-# 4. Run one model end-to-end (or filter by --category / --skill / --limit)
-python3 bench.py run deepseek-chat
-python3 bench.py run kimi-k2.5
-python3 bench.py run qwen3-coder-plus
+# 4. Run ALL models with API keys concurrently (simultaneous live logs), or one at a time
+python3 bench.py run-all
+# Or a specific subset: python3 bench.py run-all --models deepseek-chat,kimi-k2.5,qwen3-coder-plus
+# Or one model:         python3 bench.py run deepseek-chat
 
-# 5. Inspect quantifiable leaderboard & review blind
+# 5. Inspect quantifiable leaderboard & review blind (auto-saves per-IP choices to ./user_rankings.json)
 python3 bench.py status
 cat results/summary.md
-python3 bench.py serve          # open http://127.0.0.1:8765/review/
-python3 bench.py score scores.json
+python3 bench.py serve                 # open http://127.0.0.1:8765/review/ (add --host 0.0.0.0 for LAN/multi-IP)
+python3 bench.py score user_rankings.json
 ```
 
 See **[HOW_TO_RUN.md](HOW_TO_RUN.md)** for full walkthroughs, filtering flags (`--category`, `--skill`, `--prompts`, `--limit`), troubleshooting open-weight reasoning APIs, and manual web-UI ingestion.
@@ -132,11 +132,15 @@ See **[HOW_TO_RUN.md](HOW_TO_RUN.md)** for full walkthroughs, filtering flags (`
 │   ├── ingest_web.py            # Optional manual copy-paste ingestion for web-only models
 │   ├── render_flutter.py        # Flutter analyzer + golden renderer + WidgetTester logic scorer
 │   ├── render_web.mjs           # Playwright offline renderer + DOM/interaction logic scorer
-│   ├── run_api.py               # Sequential API runner (SSE streaming, reasoning.md, retries)
-│   ├── score_summary.py         # Unblinds scores.json alongside automated 0-100 scores
+│   ├── review_server.py         # Threaded blind review server with per-IP ./user_rankings.json storage
+│   ├── run_api.py               # Single-model API runner (SSE streaming, reasoning.md, retries)
+│   ├── run_parallel.py          # Concurrent multi-model runner with simultaneous prefixed live logs
+│   ├── score_summary.py         # Unblinds scores.json or user_rankings.json alongside 0-100 auto scores
 │   └── setup_flutter.sh         # Bootstraps flutter_runner/ with Roboto, MaterialIcons & CupertinoIcons
 ├── templates/
 │   └── bench_golden_test.dart   # Flutter golden + interactive logic probe harness
+├── user_rankings.json           # Per-IP blind rankings + resolved model choices (created by serve, gitignored)
+├── logs/                        # Per-model timestamped logs from concurrent run-all (gitignored)
 ├── runs/                        # Per-model generated code, reasoning, logs, screenshots (gitignored)
 ├── results/                     # Reports, blind-map, review-data, blind-assets (gitignored)
 └── flutter_runner/              # Bootstrapped Flutter test project (gitignored)
