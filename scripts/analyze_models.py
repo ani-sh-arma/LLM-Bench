@@ -193,7 +193,8 @@ def _extract_human_data(
                     vals = [float(sc[k]) for k in ("adherence", "visual", "responsive", "overall") if isinstance(sc.get(k), (int, float)) and sc[k] > 0]
                     if vals:
                         human_axes[model].append(sum(vals) / len(vals))
-                for v in pinfo.get("pairwise_votes_resolved") or []:
+                explicit_votes = pinfo.get("pairwise_votes_resolved") or []
+                for v in explicit_votes:
                     ma, mb, wm = v.get("a_model"), v.get("b_model"), v.get("winner_model")
                     if not ma or not mb or ma == mb:
                         continue
@@ -201,6 +202,22 @@ def _extract_human_data(
                     pairs.append((ma, mb, out))
                     canon = (pid, min(ma, mb), max(ma, mb))
                     by_pair_key[canon].append(str(wm))
+
+                # Also derive pairwise outcomes from simple Winner / Tie selections when no explicit pairwise votes exist.
+                if not explicit_votes:
+                    wm = pinfo.get("winner_model")
+                    models_in_p = pinfo.get("models_in_prompt") or []
+                    if wm == "tie" and len(models_in_p) >= 2:
+                        for i in range(len(models_in_p)):
+                            for j in range(i + 1, len(models_in_p)):
+                                ma, mb = models_in_p[i], models_in_p[j]
+                                pairs.append((ma, mb, 0.5))
+                                by_pair_key[(pid, min(ma, mb), max(ma, mb))].append("tie")
+                    elif wm and wm != "tie" and len(models_in_p) >= 2:
+                        for other in models_in_p:
+                            if other != wm:
+                                pairs.append((wm, other, 1.0))
+                                by_pair_key[(pid, min(wm, other), max(wm, other))].append(str(wm))
     elif isinstance(rdata.get("prompts"), dict):
         bmap = read_json(blind_map_path)
         bprompts = bmap.get("prompts") if isinstance(bmap, dict) else {}

@@ -55,6 +55,8 @@ def _resolve_user_choices(
         if model not in choices_by_model:
             choices_by_model[model] = {
                 "prompt_wins": [],
+                "prompt_ties": [],
+                "prompt_losses": [],
                 "prompts": {},
                 "pairwise": {"wins": 0, "losses": 0, "ties": 0},
             }
@@ -68,11 +70,22 @@ def _resolve_user_choices(
         if not isinstance(pdata, dict):
             continue
         mapping = blind_prompts.get(prompt_id) if isinstance(blind_prompts.get(prompt_id), dict) else {}
+        all_models_in_prompt = [m for m in mapping.values() if isinstance(m, str)]
 
         winner_blind = pdata.get("winner")
-        winner_model = mapping.get(winner_blind) if isinstance(winner_blind, str) else None
-        if winner_model:
+        is_tie = winner_blind == "tie"
+        winner_model = "tie" if is_tie else (mapping.get(winner_blind) if isinstance(winner_blind, str) else None)
+        if is_tie:
+            for m in all_models_in_prompt:
+                ensure_model(m)["prompt_ties"].append(prompt_id)
+                ensure_model(m)["prompts"][prompt_id] = {"outcome": "tie"}
+        elif winner_model:
             ensure_model(winner_model)["prompt_wins"].append(prompt_id)
+            ensure_model(winner_model)["prompts"][prompt_id] = {"outcome": "win"}
+            for m in all_models_in_prompt:
+                if m != winner_model:
+                    ensure_model(m)["prompt_losses"].append(prompt_id)
+                    ensure_model(m)["prompts"][prompt_id] = {"outcome": "loss"}
 
         scores_by_model: dict[str, Any] = {}
         raw_scores = pdata.get("scores") or {}
@@ -140,6 +153,7 @@ def _resolve_user_choices(
             per_prompt_choices[prompt_id] = {
                 "winner_blind_id": winner_blind,
                 "winner_model": winner_model,
+                "models_in_prompt": sorted(set(all_models_in_prompt)),
                 "scores_by_model": scores_by_model,
                 "pairwise_votes_resolved": resolved_votes,
             }
@@ -152,6 +166,8 @@ def _compute_aggregate_by_model(users_by_ip: dict[str, Any]) -> dict[str, Any]:
         lambda: {
             "voters": set(),
             "prompt_wins": 0,
+            "prompt_ties": 0,
+            "prompt_losses": 0,
             "pair_wins": 0,
             "pair_losses": 0,
             "pair_ties": 0,
@@ -171,6 +187,8 @@ def _compute_aggregate_by_model(users_by_ip: dict[str, Any]) -> dict[str, Any]:
             bucket = agg[model]
             bucket["voters"].add(ip)
             bucket["prompt_wins"] += len(mdata.get("prompt_wins") or [])
+            bucket["prompt_ties"] += len(mdata.get("prompt_ties") or [])
+            bucket["prompt_losses"] += len(mdata.get("prompt_losses") or [])
             pw = mdata.get("pairwise") or {}
             bucket["pair_wins"] += int(pw.get("wins") or 0)
             bucket["pair_losses"] += int(pw.get("losses") or 0)
@@ -188,6 +206,12 @@ def _compute_aggregate_by_model(users_by_ip: dict[str, Any]) -> dict[str, Any]:
         b = agg[model]
         ax_avgs = {ax: _avg(b["axes"][ax]) for ax in AXES}
         valid = [v for v in ax_avgs.values() if v is not None]
+        decided_total = b["prompt_wins"] + b["prompt_ties"] + b["prompt_losses"]
+        win_rate_pct = (
+            round((b["prompt_wins"] + 0.5 * b["prompt_ties"]) / decided_total * 100.0, 1)
+            if decided_total
+            else None
+        )
         pair_total = b["pair_wins"] + b["pair_losses"] + b["pair_ties"]
         pair_win_pct = (
             round((b["pair_wins"] + 0.5 * b["pair_ties"]) / pair_total * 100.0, 1)
@@ -197,6 +221,9 @@ def _compute_aggregate_by_model(users_by_ip: dict[str, Any]) -> dict[str, Any]:
         out[model] = {
             "unique_voters": len(b["voters"]),
             "prompt_wins": b["prompt_wins"],
+            "prompt_ties": b["prompt_ties"],
+            "prompt_losses": b["prompt_losses"],
+            "win_rate_pct": win_rate_pct,
             "pair_wins": b["pair_wins"],
             "pair_losses": b["pair_losses"],
             "pair_ties": b["pair_ties"],

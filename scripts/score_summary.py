@@ -71,6 +71,8 @@ def compute_rankings(scores_path: Path, blind_map_path: Path) -> dict[str, Any]:
             "web_overall": [],
             "flutter_overall": [],
             "prompt_wins": 0,
+            "prompt_ties": 0,
+            "prompt_losses": 0,
             "pair_wins": 0,
             "pair_losses": 0,
             "pair_ties": 0,
@@ -97,10 +99,21 @@ def compute_rankings(scores_path: Path, blind_map_path: Path) -> dict[str, Any]:
             cat = prompts_by_id[prompt_id].category if prompt_id in prompts_by_id else "unknown"
 
             winner_blind = pdata.get("winner")
-            winner_model = mapping.get(winner_blind) if winner_blind else None
-            if winner_model:
-                stats[winner_model]["prompt_wins"] += 1
-                stats[winner_model]["voters"].add(voter_id)
+            all_models_here = [m for m in mapping.values() if isinstance(m, str)]
+            if winner_blind == "tie":
+                winner_model = "tie"
+                for m in all_models_here:
+                    stats[m]["prompt_ties"] += 1
+                    stats[m]["voters"].add(voter_id)
+            else:
+                winner_model = mapping.get(winner_blind) if winner_blind else None
+                if winner_model:
+                    stats[winner_model]["prompt_wins"] += 1
+                    stats[winner_model]["voters"].add(voter_id)
+                    for m in all_models_here:
+                        if m != winner_model:
+                            stats[m]["prompt_losses"] += 1
+                            stats[m]["voters"].add(voter_id)
 
             unblinded_scores: dict[str, Any] = {}
             for blind_id, entry in (pdata.get("scores") or {}).items():
@@ -164,6 +177,8 @@ def compute_rankings(scores_path: Path, blind_map_path: Path) -> dict[str, Any]:
         axis_avgs = {a: _avg(s["axes"][a]) for a in AXES}
         valid_avgs = [v for v in axis_avgs.values() if v is not None]
         composite = _avg(valid_avgs)
+        decided = s["prompt_wins"] + s["prompt_ties"] + s["prompt_losses"]
+        win_rate = round((s["prompt_wins"] + 0.5 * s["prompt_ties"]) / decided * 100, 1) if decided else None
         pair_total = s["pair_wins"] + s["pair_losses"] + s["pair_ties"]
         pair_win_rate = round((s["pair_wins"] + 0.5 * s["pair_ties"]) / pair_total * 100, 1) if pair_total else None
         auto_m = auto_models.get(model) if isinstance(auto_models, dict) else None
@@ -176,6 +191,9 @@ def compute_rankings(scores_path: Path, blind_map_path: Path) -> dict[str, Any]:
                 "auto_ui_avg": auto_m.get("avg_ui") if isinstance(auto_m, dict) else None,
                 "auto_logic_avg": auto_m.get("avg_logic") if isinstance(auto_m, dict) else None,
                 "prompt_wins": s["prompt_wins"],
+                "prompt_ties": s["prompt_ties"],
+                "prompt_losses": s["prompt_losses"],
+                "win_rate_pct": win_rate,
                 "pair_wins": s["pair_wins"],
                 "pair_losses": s["pair_losses"],
                 "pair_ties": s["pair_ties"],
@@ -193,9 +211,9 @@ def compute_rankings(scores_path: Path, blind_map_path: Path) -> dict[str, Any]:
 
     leaderboard.sort(
         key=lambda r: (
-            r["composite_avg"] if r["composite_avg"] is not None else -1.0,
+            r["win_rate_pct"] if r["win_rate_pct"] is not None else -1.0,
             r["prompt_wins"],
-            r["pair_win_rate_pct"] if r["pair_win_rate_pct"] is not None else -1.0,
+            r["composite_avg"] if r["composite_avg"] is not None else -1.0,
         ),
         reverse=True,
     )
@@ -224,22 +242,18 @@ def render_markdown(data: dict[str, Any]) -> str:
 
     lines.extend(
         [
-            "| Rank | Model | Human (/5) | Auto (/100) | Auto UI (/30) | Auto Logic (/50) | Adherence | Visual | Responsive | Web | Flutter | Prompt Wins | Pairwise (W-L-T) |",
-            "|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
+            "| Rank | Model | Win Rate | Wins | Ties | Losses | Auto (/100) | Auto UI (/30) | Auto Logic (/50) |",
+            "|---:|---|---:|---:|---:|---:|---:|---:|---:|",
         ]
     )
     for rank, r in enumerate(lb, start=1):
-        pw = f"{r['pair_wins']}-{r['pair_losses']}-{r['pair_ties']}"
-        if r["pair_win_rate_pct"] is not None:
-            pw += f" ({r['pair_win_rate_pct']}%)"
+        wr = f"**{r['win_rate_pct']:.1f}%**" if r.get("win_rate_pct") is not None else "—"
         auto_tot = f"{r['auto_total_avg']:.1f}" if r.get("auto_total_avg") is not None else "—"
         auto_ui = f"{r['auto_ui_avg']:.1f}" if r.get("auto_ui_avg") is not None else "—"
         auto_lg = f"{r['auto_logic_avg']:.1f}" if r.get("auto_logic_avg") is not None else "—"
         lines.append(
-            f"| {rank} | `{r['model']}` | **{_fmt(r['composite_avg'])}** | **{auto_tot}** | {auto_ui} | {auto_lg} | "
-            f"{_fmt(r['adherence_avg'])} | {_fmt(r['visual_avg'])} | {_fmt(r['responsive_avg'])} | "
-            f"{_fmt(r['web_overall_avg'])} | {_fmt(r['flutter_overall_avg'])} | "
-            f"{r['prompt_wins']} | {pw} |"
+            f"| {rank} | `{r['model']}` | {wr} | {r['prompt_wins']} | {r['prompt_ties']} | {r['prompt_losses']} | "
+            f"**{auto_tot}** | {auto_ui} | {auto_lg} |"
         )
 
     lines.extend(["", "## Per-Prompt Winners", ""])
