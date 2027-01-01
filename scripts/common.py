@@ -167,6 +167,25 @@ def load_check_spec(prompt_id: str) -> dict[str, Any] | None:
     return None
 
 
+SUPPORTED_RUNNERS = ("api", "opencode")
+
+
+def get_model_runner(profile: dict[str, Any]) -> str:
+    """Resolve where a model should run from ('api' or 'opencode')."""
+    runner = str(profile.get("runner") or "").strip().lower()
+    if runner:
+        if runner not in SUPPORTED_RUNNERS:
+            raise ValueError(
+                f"Unsupported runner {runner!r}. Expected one of: {', '.join(SUPPORTED_RUNNERS)}."
+            )
+        return runner
+    # Backwards-compatible inference if 'runner' was omitted in an older models.json
+    provider = str(profile.get("provider") or "").strip().lower()
+    if provider == "opencode":
+        return "opencode"
+    return "api"
+
+
 def load_models_config(config_path: Path | None = None) -> dict[str, dict[str, Any]]:
     path = config_path or MODELS_CONFIG_PATH
     if not path.is_file():
