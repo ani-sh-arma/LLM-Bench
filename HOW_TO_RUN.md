@@ -42,14 +42,17 @@ cp config/models.example.json config/models.json
 
 Edit `.env` and fill in only the key(s) you plan to use (never commit `.env`):
 
-- **Direct provider keys** (cheapest / lowest latency per provider):
-  - `DEEPSEEK_API_KEY=` — DeepSeek API (`deepseek-chat`, `deepseek-reasoner`)
-  - `MOONSHOT_API_KEY=` — Moonshot AI / Kimi (`kimi-k2.5`, `kimi-k2-thinking`)
-  - `DASHSCOPE_API_KEY=` — Alibaba Model Studio Intl / Qwen (`qwen3-coder-plus`, `qwen3-max`)
-- **Single aggregator key** (easiest way to test many models with one account):
-  - `OPENROUTER_API_KEY=` — powers `openrouter-deepseek`, `openrouter-kimi`, `openrouter-qwen`, and any other OpenRouter model ID
-- **Local keyless option**:
-  - `local-ollama` uses `http://localhost:11434/v1` with `api_key_env: null` — no API key needed
+- **Local OpenCode CLI runner (`"runner": "opencode"`)**:
+  - Set `"runner": "opencode"` on any model profile in `config/models.json` (with `"model": "opencode/..."` matching `opencode models`, and `"api_key_env": null`). Each prompt runs via `opencode run --format json --archived` inside an isolated empty temp sandbox so OpenCode never reads or edits repo files.
+- **Direct HTTP API runner (`"runner": "api"`)**:
+  - **Direct provider keys** (cheapest / lowest latency per provider):
+    - `DEEPSEEK_API_KEY=` — DeepSeek API (`deepseek-chat`, `deepseek-reasoner`)
+    - `MOONSHOT_API_KEY=` — Moonshot AI / Kimi (`kimi-k2.5`, `kimi-k2-thinking`)
+    - `DASHSCOPE_API_KEY=` — Alibaba Model Studio Intl / Qwen (`qwen3-coder-plus`, `qwen3-max`)
+  - **Single aggregator key** (easiest way to test many models with one account):
+    - `OPENROUTER_API_KEY=` — powers `openrouter-deepseek`, `openrouter-kimi`, `openrouter-qwen`, and any other OpenRouter model ID
+  - **Local keyless option**:
+    - `local-ollama` uses `http://localhost:11434/v1` with `api_key_env: null` — no API key needed
 
 `bench.py` loads `.env` automatically without overriding variables already exported in your shell.
 
@@ -90,16 +93,23 @@ If `doctor --ping` succeeds and `--dry-run` lists all 50 prompts, you are ready 
 Run **all models in `config/models.json` that have API keys configured at once** with simultaneous color-coded `[model-slug]` live logs (and per-model log files saved under `logs/run-<timestamp>/`):
 
 ```bash
-# Run every model with an active API key in parallel (alias: `python3 bench.py run --all`)
+# Run every ready model (API + OpenCode) in parallel (alias: `python3 bench.py run --all`)
 python3 bench.py run-all
+
+# Run ONLY models configured with "runner": "opencode" in config/models.json
+python3 bench.py run-all --runner opencode
+
+# Run ONLY models configured with "runner": "api"
+python3 bench.py run-all --runner api
 
 # Or run a specific subset concurrently
 python3 bench.py run-all --models deepseek-chat,kimi-k2.5,qwen3-coder-plus
 
-# Cap concurrent API workers or fail if any profile lacks a key
+# Cap concurrent model workers or fail if any profile isn't ready
 python3 bench.py run-all --max-workers 3 --strict-keys
 
-# Or run a single model sequentially
+# Or run a single model sequentially (works for both runner="api" and runner="opencode")
+python3 bench.py run opencode-deepseek-flash
 python3 bench.py run deepseek-chat
 ```
 

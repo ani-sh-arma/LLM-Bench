@@ -102,10 +102,11 @@ npm run setup:web
 python3 bench.py doctor
 python3 bench.py doctor --ping deepseek-chat
 
-# 4. Run ALL models with API keys concurrently (simultaneous live logs), or one at a time
-python3 bench.py run-all
-# Or a specific subset: python3 bench.py run-all --models deepseek-chat,kimi-k2.5,qwen3-coder-plus
-# Or one model:         python3 bench.py run deepseek-chat
+# 4. Run ALL models concurrently (simultaneous live logs), filter by runner (api vs opencode), or run one
+python3 bench.py run-all                         # all ready models (API + OpenCode)
+python3 bench.py run-all --runner opencode       # all models configured with "runner": "opencode"
+python3 bench.py run-all --runner api            # all API-configured models with keys set
+python3 bench.py run deepseek-chat               # single model sequentially
 
 # 5. Inspect quantifiable leaderboard, run self-correction & counterfactuals, review blind, and analyze
 python3 bench.py status
@@ -143,8 +144,9 @@ See **[HOW_TO_RUN.md](HOW_TO_RUN.md)** for full walkthroughs, filtering flags (`
 │   ├── render_web.mjs           # Playwright offline renderer + WCAG a11y + interactive logic scorer
 │   ├── repair_pass.py           # Pass@1 + 1-Fix self-correction evaluator
 │   ├── review_server.py         # Threaded blind review server with per-IP ./user_rankings.json storage
-│   ├── run_api.py               # Single-model API runner (SSE streaming, reasoning.md, retries)
-│   ├── run_parallel.py          # Concurrent multi-model runner with simultaneous prefixed live logs
+│   ├── run_api.py               # Single-model runner (API SSE streaming + OpenCode CLI dispatch)
+│   ├── run_opencode.py          # Local OpenCode CLI backend (`opencode run --format json`)
+│   ├── run_parallel.py          # Concurrent multi-model runner (`--runner all|api|opencode`)
 │   ├── score_summary.py         # Unblinds scores.json or user_rankings.json alongside 0-100 auto scores
 │   └── setup_flutter.sh         # Bootstraps flutter_runner/ with Roboto, MaterialIcons & CupertinoIcons
 ├── templates/
