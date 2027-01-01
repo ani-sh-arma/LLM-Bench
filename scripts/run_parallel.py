@@ -28,9 +28,11 @@ from common import (
     MODELS_CONFIG_PATH,
     ROOT_DIR,
     SCRIPTS_DIR,
+    get_model_runner,
     load_dotenv,
     load_models_config,
 )
+from run_opencode import resolve_opencode_binary
 
 LOGS_DIR = ROOT_DIR / "logs"
 
@@ -144,6 +146,7 @@ def _select_models(
     all_models: dict[str, dict[str, Any]],
     *,
     requested: list[str] | None,
+    runner_filter: str = "all",
     dry_run: bool,
     strict_keys: bool,
 ) -> tuple[list[str], list[tuple[str, str]]]:
@@ -156,19 +159,34 @@ def _select_models(
     else:
         candidates = list(all_models.keys())
 
+    rf = (runner_filter or "all").lower()
+    if rf != "all":
+        candidates = [s for s in candidates if get_model_runner(all_models[s]) == rf]
+
     runnable: list[str] = []
     skipped: list[tuple[str, str]] = []
     for slug in candidates:
         cfg = all_models[slug]
+        runner = get_model_runner(cfg)
         env_name = cfg.get("api_key_env")
-        if dry_run or not env_name or os.environ.get(str(env_name)):
+
+        if dry_run:
             runnable.append(slug)
-        else:
-            skipped.append((slug, str(env_name)))
+            continue
+
+        if runner == "opencode" and not resolve_opencode_binary(cfg):
+            skipped.append((slug, "opencode binary not found"))
+            continue
+
+        if env_name and not os.environ.get(str(env_name)):
+            skipped.append((slug, f"missing {env_name}"))
+            continue
+
+        runnable.append(slug)
 
     if strict_keys and skipped:
-        details = ", ".join(f"{s} (missing {k})" for s, k in skipped)
-        raise RuntimeError(f"Missing required API keys (--strict-keys): {details}")
+        details = ", ".join(f"{s} ({reason})" for s, reason in skipped)
+        raise RuntimeError(f"Models not ready (--strict-keys): {details}")
 
     return runnable, skipped
 
@@ -177,6 +195,7 @@ def run_all_models(
     *,
     config_path: Path | None = None,
     model_slugs: list[str] | None = None,
+    runner: str = "all",
     suite: str = "core",
     category: str | None = None,
     skill: str | None = None,
@@ -208,17 +227,19 @@ def run_all_models(
     runnable, skipped = _select_models(
         all_models,
         requested=model_slugs,
+        runner_filter=runner,
         dry_run=dry_run,
         strict_keys=strict_keys,
     )
 
     if skipped:
-        print("Skipping models without API keys set (export env vars or add to .env):")
-        for slug, env_name in skipped:
-            print(f"  - {slug} (missing {env_name})")
+        print("Skipping unready models:")
+        for slug, reason in skipped:
+            print(f"  - {slug} ({reason})")
 
     if not runnable:
-        print("Error: 0 runnable models found. Set at least one API key in .env or pass --dry-run.", file=sys.stderr)
+        hint = f" with runner='{runner}'" if runner != "all" else ""
+        print(f"Error: 0 runnable models found{hint}. Check config/models.json, .env, or opencode CLI.", file=sys.stderr)
         return 2
 
     worker_cap = len(runnable) if max_workers <= 0 else min(max_workers, len(runnable))
@@ -298,7 +319,8 @@ def run_all_models(
             except queue.Empty:
                 return
             t0 = time.monotonic()
-            logger.log(slug, f"Starting API generation ({all_models[slug].get('model')})...")
+            r_kind = get_model_runner(all_models[slug])
+            logger.log(slug, f"Starting generation [{r_kind}] ({all_models[slug].get('model')})...")
             rc = _stream_process(slug, _build_gen_cmd(slug), logger, active_procs, procs_lock, stop_event)
             elapsed = time.monotonic() - t0
             logger.log(slug, f"Finished generation (exit={rc}, {elapsed:.1f}s)", error=(rc != 0))
@@ -417,7 +439,13 @@ def main(argv: list[str] | None = None) -> int:
         default=None,
         help="Optional comma-separated subset of model slugs (defaults to all models in config)",
     )
-    parser.add_argument("--max-workers", type=int, default=0, help="Max concurrent model API workers (0 = all)")
+    parser.add_argument(
+        "--runner",
+        choices=["all", "api", "opencode"],
+        default="all",
+        help="Run only models using this runner (default: all)",
+    )
+    parser.add_argument("--max-workers", type=int, default=0, help="Max concurrent model workers (0 = all)")
     parser.add_argument("--strict-keys", action="store_true", help="Fail instead of skipping models without API keys")
     parser.add_argument("--suite", choices=["core", "counterfactual", "all"], default="core", help="Prompt suite to run")
     parser.add_argument("--category", choices=["web", "flutter"], default=None)
@@ -445,6 +473,7 @@ def main(argv: list[str] | None = None) -> int:
         return run_all_models(
             config_path=args.config,
             model_slugs=model_slugs,
+            runner=args.runner,
             suite=args.suite,
             category=args.category,
             skill=args.skill,

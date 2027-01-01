@@ -20,6 +20,7 @@ from common import (  # noqa: E402
     MODELS_EXAMPLE_PATH,
     PERTURBATIONS_CHECKS_DIR,
     RUNS_DIR,
+    get_model_runner,
     list_run_models,
     load_check_spec,
     load_dotenv,
@@ -28,6 +29,7 @@ from common import (  # noqa: E402
     read_json,
 )
 from run_api import ping_model  # noqa: E402
+from run_opencode import get_opencode_version, resolve_opencode_binary  # noqa: E402
 
 
 def _run_subprocess(cmd: list[str], *, cwd: Path = ROOT_DIR) -> int:
@@ -50,16 +52,25 @@ def cmd_list_prompts(args: argparse.Namespace) -> int:
     return 0
 
 
-def cmd_list_models(_args: argparse.Namespace) -> int:
+def cmd_list_models(args: argparse.Namespace) -> int:
+    cfg_path = getattr(args, "config", None)
     try:
-        models = load_models_config()
+        models = load_models_config(cfg_path)
     except FileNotFoundError:
         print(f"No {MODELS_CONFIG_PATH.relative_to(ROOT_DIR)} found yet. Example profiles in {MODELS_EXAMPLE_PATH.relative_to(ROOT_DIR)}:")
         models = load_models_config(MODELS_EXAMPLE_PATH)
-    print(f"{'SLUG':<26} {'PROVIDER':<15} {'API KEY ENV':<22} MODEL")
-    print("-" * 92)
+    rf = getattr(args, "runner", "all") or "all"
+    print(f"{'SLUG':<26} {'RUNNER':<10} {'PROVIDER':<14} {'API KEY ENV':<20} MODEL")
+    print("-" * 102)
+    shown = 0
     for slug, cfg in models.items():
-        print(f"{slug:<26} {str(cfg.get('provider', 'openai-compat')):<15} {str(cfg.get('api_key_env') or '(none)'):<22} {cfg.get('model', '')}")
+        runner = get_model_runner(cfg)
+        if rf != "all" and runner != rf:
+            continue
+        prov = "opencode" if runner == "opencode" else str(cfg.get("provider", "openai-compat"))
+        print(f"{slug:<26} {runner:<10} {prov:<14} {str(cfg.get('api_key_env') or '(none)'):<20} {cfg.get('model', '')}")
+        shown += 1
+    print(f"\nTotal: {shown} model(s)" + (f" (runner={rf})" if rf != "all" else ""))
     return 0
 
 
@@ -113,6 +124,8 @@ def cmd_run_all(args: argparse.Namespace) -> int:
         cmd.extend(["--config", str(args.config)])
     if getattr(args, "models", None):
         cmd.extend(["--models", args.models])
+    if getattr(args, "runner", None) and args.runner != "all":
+        cmd.extend(["--runner", args.runner])
     if getattr(args, "max_workers", None):
         cmd.extend(["--max-workers", str(args.max_workers)])
     if getattr(args, "strict_keys", False):
@@ -217,6 +230,16 @@ def cmd_repair(args: argparse.Namespace) -> int:
     models = [args.model] if args.model else list_run_models()
     if not models:
         print("Error: no models found under runs/ to repair.", file=sys.stderr)
+        return 2
+    rf = getattr(args, "runner", "all") or "all"
+    if rf != "all" and not args.model:
+        try:
+            cfg_models = load_models_config(args.config)
+            models = [m for m in models if m in cfg_models and get_model_runner(cfg_models[m]) == rf]
+        except FileNotFoundError:
+            pass
+    if not models:
+        print(f"Error: no models under runs/ matched runner={rf!r}.", file=sys.stderr)
         return 2
     rc_max = 0
     for m in models:
@@ -336,22 +359,33 @@ def cmd_doctor(args: argparse.Namespace) -> int:
     else:
         row("Flutter runner", False, "'flutter' not found on PATH")
 
-    # 5. Config & API keys
+    # 4b. OpenCode CLI
+    oc_bin = resolve_opencode_binary()
+    if oc_bin:
+        oc_ver = get_opencode_version(oc_bin) or "installed"
+        row("OpenCode CLI", True, f"{oc_ver} ({oc_bin})")
+    else:
+        print(f"[INFO] {'OpenCode CLI':<22} not found on PATH (optional; needed only for runner='opencode')")
+
+    # 5. Config & API keys / runners
     cfg_path = args.config or MODELS_CONFIG_PATH
     if cfg_path.is_file():
         models = load_models_config(cfg_path)
         ready_models = []
-        missing_keys = []
+        not_ready = []
         for slug, cfg in models.items():
+            runner = get_model_runner(cfg)
             env_name = cfg.get("api_key_env")
-            if not env_name or os.environ.get(env_name):
-                ready_models.append(slug)
+            if runner == "opencode" and not resolve_opencode_binary(cfg):
+                not_ready.append(f"{slug} (opencode missing)")
+            elif env_name and not os.environ.get(str(env_name)):
+                not_ready.append(f"{slug} ({env_name})")
             else:
-                missing_keys.append(f"{slug} ({env_name})")
+                ready_models.append(f"{slug}[{runner}]")
         row("Models config", True, f"{cfg_path.relative_to(ROOT_DIR) if cfg_path.is_relative_to(ROOT_DIR) else cfg_path} ({len(models)} profiles)")
         print(f"       Ready to run ({len(ready_models)}): {', '.join(ready_models) if ready_models else 'none'}")
-        if missing_keys:
-            print(f"       Missing key ({len(missing_keys)}):  {', '.join(missing_keys)}")
+        if not_ready:
+            print(f"       Not ready ({len(not_ready)}):    {', '.join(not_ready)}")
     else:
         row(
             "Models config",
@@ -433,7 +467,9 @@ def build_parser() -> argparse.ArgumentParser:
     p_lp.add_argument("--skill", default=None, help="Filter by skill tag")
     p_lp.set_defaults(func=cmd_list_prompts)
 
-    p_lm = sub.add_parser("list-models", help="List configured model profiles")
+    p_lm = sub.add_parser("list-models", help="List configured model profiles and their runners")
+    p_lm.add_argument("--config", type=Path, default=None)
+    p_lm.add_argument("--runner", choices=["all", "api", "opencode"], default="all", help="Filter by runner")
     p_lm.set_defaults(func=cmd_list_models)
 
     p_pr = sub.add_parser("prompt", help="Print a clean prompt (no frontmatter) for copy-paste")
@@ -444,7 +480,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_run.add_argument("model", nargs="?", default=None, help="Model slug from config/models.json (omit with --all)")
     p_run.add_argument("--all", action="store_true", help="Run all configured models concurrently with live logs")
     p_run.add_argument("--models", default=None, help="Comma-separated models when using --all")
-    p_run.add_argument("--max-workers", type=int, default=0, help="Max concurrent model API workers (0 = all)")
+    p_run.add_argument("--runner", choices=["all", "api", "opencode"], default="all", help="Filter runner when using --all")
+    p_run.add_argument("--max-workers", type=int, default=0, help="Max concurrent model workers (0 = all)")
     p_run.add_argument("--strict-keys", action="store_true", help="Fail instead of skipping models without API keys")
     p_run.add_argument("--config", type=Path, default=None)
     p_run.add_argument("--suite", choices=["core", "counterfactual", "all"], default="core")
@@ -471,7 +508,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_rall = sub.add_parser("run-all", help="Run all models in config/models.json concurrently with live simultaneous logs")
     p_rall.add_argument("--config", type=Path, default=None)
     p_rall.add_argument("--models", default=None, help="Optional comma-separated subset of model slugs")
-    p_rall.add_argument("--max-workers", type=int, default=0, help="Max concurrent model API workers (0 = all)")
+    p_rall.add_argument("--runner", choices=["all", "api", "opencode"], default="all", help="Run only models configured for this runner (e.g. opencode or api)")
+    p_rall.add_argument("--max-workers", type=int, default=0, help="Max concurrent model workers (0 = all)")
     p_rall.add_argument("--strict-keys", action="store_true", help="Fail instead of skipping models without API keys")
     p_rall.add_argument("--suite", choices=["core", "counterfactual", "all"], default="core")
     p_rall.add_argument("--category", choices=["web", "flutter"], default=None)
@@ -517,6 +555,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_fix = sub.add_parser("repair", help="Run Pass@1 + 1-Fix self-correction evaluation on sub-threshold runs")
     p_fix.add_argument("model", nargs="?", default=None, help="Model slug (omit to repair all models under runs/)")
     p_fix.add_argument("--config", type=Path, default=None)
+    p_fix.add_argument("--runner", choices=["all", "api", "opencode"], default="all", help="Filter by runner when repairing all models")
     p_fix.add_argument("--suite", choices=["core", "counterfactual", "all"], default="all")
     p_fix.add_argument("--category", choices=["web", "flutter"], default=None)
     p_fix.add_argument("--prompts", default=None, help="Comma-separated prompt IDs")

@@ -21,6 +21,7 @@ from common import (
     RUNS_DIR,
     SCRIPTS_DIR,
     PromptSpec,
+    get_model_runner,
     load_dotenv,
     load_models_config,
     load_prompts,
@@ -29,7 +30,7 @@ from common import (
     slugify_check,
     utc_now_iso,
 )
-from run_api import APIError, ProviderResult, _resolve_api_key, call_provider_messages
+from run_api import APIError, ProviderResult, call_provider_messages, check_profile_ready
 
 
 def build_bug_report(prompt: PromptSpec, run_dir: Path) -> str | None:
@@ -179,9 +180,10 @@ def repair_model(
         return 0
 
     if not dry_run:
-        _resolve_api_key(profile)
+        check_profile_ready(profile)
 
-    print(f"Running Pass@1 + 1-Fix repair for '{model_slug}' on {len(targets)} prompt(s) (threshold < {threshold})...")
+    runner = get_model_runner(profile)
+    print(f"Running Pass@1 + 1-Fix repair for '{model_slug}' (runner={runner}) on {len(targets)} prompt(s) (threshold < {threshold})...")
 
     repaired_prompts: list[str] = []
     ok_n = skip_n = fail_n = 0
@@ -208,6 +210,9 @@ def repair_model(
             {"role": "user", "content": bug_report},
         ]
 
+        prev_meta = read_json(run_dir / "meta.json") or {}
+        prev_session_id = prev_meta.get("session_id") if runner == "opencode" else None
+
         last_err: str | None = None
         result = ProviderResult(text="", reasoning="", usage={}, finish_reason=None)
         latency_ms = 0
@@ -220,6 +225,9 @@ def repair_model(
                     timeout,
                     force_no_stream=no_stream,
                     show_progress=True,
+                    session_id=prev_session_id,
+                    expected_file=prompt.expected_file,
+                    code_lang=prompt.code_lang,
                 )
                 latency_ms = int((time.monotonic() - t0) * 1000)
                 last_err = None
@@ -241,8 +249,10 @@ def repair_model(
         meta = {
             "model_slug": model_slug,
             "model_id": profile.get("model"),
-            "provider": profile.get("provider", "openai-compat"),
-            "source": "api-repair",
+            "runner": runner,
+            "provider": "opencode" if runner == "opencode" else profile.get("provider", "openai-compat"),
+            "source": f"{runner}-repair",
+            "session_id": result.session_id,
             "prompt_id": prompt.id,
             "category": prompt.category,
             "pass1_score": p1_score,

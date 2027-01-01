@@ -32,6 +32,7 @@ from typing import Any
 from common import (
     RUNS_DIR,
     PromptSpec,
+    get_model_runner,
     load_dotenv,
     load_models_config,
     load_prompts,
@@ -40,6 +41,7 @@ from common import (
     slugify_check,
     utc_now_iso,
 )
+from run_opencode import call_opencode, resolve_opencode_binary
 
 RETRYABLE_HTTP_CODES = {408, 429, 500, 502, 503, 504}
 
@@ -57,6 +59,8 @@ class ProviderResult:
     reasoning: str
     usage: dict[str, Any]
     finish_reason: str | None
+    session_id: str | None = None
+    cost: float | None = None
 
 
 def _parse_retry_after(exc: urllib.error.HTTPError) -> float | None:
@@ -107,6 +111,18 @@ def _resolve_api_key(profile: dict[str, Any]) -> str | None:
             f"Export it in your shell or add it to .env."
         )
     return val
+
+
+def check_profile_ready(profile: dict[str, Any]) -> None:
+    """Validate that the configured runner ('api' or 'opencode') is ready to execute."""
+    runner = get_model_runner(profile)
+    if runner == "opencode":
+        if not resolve_opencode_binary(profile):
+            raise RuntimeError(
+                "OpenCode CLI ('opencode') not found on PATH or ~/.opencode/bin/opencode. "
+                "Install OpenCode CLI or set 'binary' in config/models.json."
+            )
+    _resolve_api_key(profile)
 
 
 def _extract_openai_usage(raw_usage: dict[str, Any] | None) -> dict[str, Any]:
@@ -392,7 +408,37 @@ def call_provider_messages(
     *,
     force_no_stream: bool = False,
     show_progress: bool = False,
+    session_id: str | None = None,
+    expected_file: str | None = None,
+    code_lang: str | None = None,
 ) -> ProviderResult:
+    runner = get_model_runner(profile)
+    if runner == "opencode":
+        try:
+            oc = call_opencode(
+                profile,
+                messages,
+                timeout,
+                session_id=session_id,
+                expected_file=expected_file,
+                code_lang=code_lang,
+                show_progress=show_progress,
+            )
+            return ProviderResult(
+                text=oc.text,
+                reasoning=oc.reasoning,
+                usage=oc.usage,
+                finish_reason=oc.finish_reason,
+                session_id=oc.session_id,
+                cost=oc.cost,
+            )
+        except TimeoutError as exc:
+            raise APIError(str(exc), retryable=True) from exc
+        except Exception as exc:
+            msg = str(exc)
+            retryable = any(tok in msg.lower() for tok in ("429", "rate limit", "timeout", "temporarily", "502", "503", "504"))
+            raise APIError(msg, retryable=retryable) from exc
+
     provider = str(profile.get("provider") or "openai-compat").lower()
     if provider == "openai-compat":
         return _call_openai_compat(
@@ -489,15 +535,20 @@ def run_model(
 
     if not dry_run:
         try:
-            _resolve_api_key(profile)
+            check_profile_ready(profile)
         except RuntimeError as exc:
             print(f"Error: {exc}", file=sys.stderr)
             return 2
 
-    provider_name = profile.get("provider", "openai-compat")
-    stream_label = "stream" if (provider_name == "openai-compat" and not no_stream and profile.get("stream", True)) else "non-stream"
+    runner = get_model_runner(profile)
+    provider_name = "opencode" if runner == "opencode" else str(profile.get("provider") or "openai-compat")
+    if runner == "opencode":
+        mode_label = f"opencode CLI / {profile.get('model')}"
+    else:
+        stream_label = "stream" if (provider_name == "openai-compat" and not no_stream and profile.get("stream", True)) else "non-stream"
+        mode_label = f"api:{provider_name} / {profile.get('model')} / {stream_label}"
     print(
-        f"Running model={model_slug} ({provider_name} / {profile.get('model')} / {stream_label}) "
+        f"Running model={model_slug} ({mode_label}) "
         f"on {len(prompts)} prompt(s) sequentially..."
     )
 
@@ -523,12 +574,14 @@ def run_model(
         for attempt in range(1, retries + 2):
             t0 = time.monotonic()
             try:
-                result = call_provider(
+                result = call_provider_messages(
                     profile,
-                    prompt.body,
+                    [{"role": "user", "content": prompt.body}],
                     timeout,
                     force_no_stream=no_stream,
                     show_progress=True,
+                    expected_file=prompt.expected_file,
+                    code_lang=prompt.code_lang,
                 )
                 latency_ms = int((time.monotonic() - t0) * 1000)
                 last_err = None
@@ -550,9 +603,12 @@ def run_model(
         meta = {
             "model_slug": model_slug,
             "model_id": profile.get("model"),
+            "runner": runner,
             "provider": provider_name,
             "base_url": profile.get("base_url"),
-            "source": "api",
+            "source": runner,
+            "session_id": result.session_id,
+            "cost": result.cost,
             "prompt_id": prompt.id,
             "category": prompt.category,
             "timestamp_utc": utc_now_iso(),
